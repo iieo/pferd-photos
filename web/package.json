@@ -1,0 +1,35 @@
+{
+  "name": "photos-web",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "wasm": "../scripts/build-wasm.sh",
+    "dev": "vite",
+    "build": "node scripts/licenses.mjs && vite build",
+    "types": "tsc --noEmit",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "test": "vitest run",
+    "test:e2e": "tests/run-with-server.sh",
+    "check": "pnpm types && pnpm lint && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "client-zip": "2.6.0",
+    "uqr": "0.1.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.20.8",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

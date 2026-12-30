@@ -1,0 +1,21 @@
+target/
+.DS_Store
+server/.dev/
+.env
+
+# Build output and logs
+*.log
+/ios-ui/
+xcuserdata/
+DerivedData/
+# Built by scripts/build-ios.sh and scripts/build-android.sh
+ios/Generated/PhotoClientFFI.xcframework/
+android/core-bindings/generated/jniLibs/
+# Local signing files
+*.p12
+*.p8
+*.mobileprovision
+*.jks
+*.keystore
+# Design drafts, large
+docs/entwuerfe/

@@ -1,0 +1,12 @@
+[bindings.swift]
+module_name = "PhotoClient"
+ffi_module_name = "PhotoClientFFI"
+generate_immutable_records = true
+mutable_records = ["UploadRequest", "FileEdit", "AlbumEdit", "NewLink", "AutoShare"]
+
+[bindings.kotlin]
+package_name = "photos.client"
+cdylib_name = "photo_ffi"
+generate_immutable_records = true
+mutable_records = ["UploadRequest", "FileEdit", "AlbumEdit", "NewLink", "AutoShare"]
+android = true

@@ -1,0 +1,40 @@
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+# An exception that is no longer needed has to go.
+unused-ignored-advisory = "deny"
+
+[licenses]
+# Compatible with AGPL-3.0 and with distribution through app stores.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+private = { ignore = true }
+unused-license-exception = "deny"
+
+[[licenses.exceptions]]
+crate = "sqlcipher-src"
+allow = ["blessing", "WTFPL"]
+
+[[licenses.exceptions]]
+crate = "target-lexicon"
+allow = ["Apache-2.0 WITH LLVM-exception"]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

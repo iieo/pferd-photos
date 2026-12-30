@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = ["core", "server", "client", "wasm", "ffi", "web/tests/seed"]
+
+[workspace.package]
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+rust-version = "1.96"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+
+[profile.release]
+overflow-checks = true
+
+# Keeps target/ small.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+# Argon2 is unusably slow without optimisation.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+# Argon2 has to stay fast, in a browser as well.
+[profile.wasm.package.argon2]
+opt-level = 3
+
+[profile.wasm.package.chacha20poly1305]
+opt-level = 3

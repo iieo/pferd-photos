@@ -1,0 +1,6 @@
+AndroidX, Jetpack Compose, Media3 (androidx.*): Apache License 2.0
+Kotlin (org.jetbrains.kotlin): Apache License 2.0
+Kotlin Coroutines, Kotlin Serialization (org.jetbrains.kotlinx): Apache License 2.0
+JetBrains Annotations (org.jetbrains): Apache License 2.0
+Guava (com.google.guava): Apache License 2.0
+JSpecify (org.jspecify): Apache License 2.0

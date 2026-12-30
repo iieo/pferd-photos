@@ -1,0 +1,50 @@
+[package]
+name = "photo-server"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "server"
+path = "src/main.rs"
+
+[dependencies]
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio"] }
+base64 = "0.22.1"
+bytes = "1"
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize", "alloc"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.4.4"
+hex = "0.4.3"
+hmac = "0.13.0"
+ipnet = "2"
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs"] }
+lettre = { version = "0.11.27", default-features = false, features = ["builder", "hostname", "pool", "smtp-transport", "tokio1-rustls", "aws-lc-rs", "webpki-roots"] }
+object_store = { version = "0.14.3", features = ["aws"] }
+photo-core = { path = "../core", version = "0.1.0" }
+reqwest = { version = "0.13.6", default-features = false, features = ["json", "form", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["json", "macros", "migrate", "postgres", "runtime-tokio", "tls-rustls-aws-lc-rs"] }
+subtle = "2.6.1"
+thiserror = "2.0.27"
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower-http = { version = "0.7.1", features = ["fs"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt"] }
+url = "2"
+webauthn-rs = { version = "0.6.3", features = ["danger-allow-state-serialisation"] }
+x-wing = { version = "0.1.1", features = ["zeroize"] }
+
+[dev-dependencies]
+aws-lc-rs = "1.20"
+axum = { version = "0.8.9", default-features = false, features = ["form"] }
+tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>UIAppFonts</key>
+	<array><string>BricolageGrotesque.ttf</string></array>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
+	<key>AppSourceURL</key>
+	<string>$(APP_SOURCE_URL)</string>
+	<key>AppImprintURL</key>
+	<string>$(APP_IMPRINT_URL)</string>
+	<key>AppPrivacyURL</key>
+	<string>$(APP_PRIVACY_URL)</string>
+	<key>AppColor</key>
+	<string>$(APP_COLOR)</string>
+	<key>AppColorDark</key>
+	<string>$(APP_COLOR_DARK)</string>
+	<key>AppGroup</key>
+	<string>$(APP_GROUP)</string>
+	<key>AppServer</key>
+	<string>$(APP_SERVER)</string>
+	<key>AppPasskeyDomain</key>
+	<string>$(APP_PASSKEY_DOMAIN)</string>
+	<key>AppLinkScheme</key>
+	<string>$(APP_LINK_SCHEME)</string>
+	<key>UIBackgroundModes</key>
+	<array><string>fetch</string><string>processing</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array><string>$(APP_BUNDLE_ID).backup</string><string>$(APP_BUNDLE_ID).refresh</string></array>
+#ifdef DEVELOPMENT
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>localhost</key>
+			<dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+		</dict>
+	</dict>
+#endif
+</dict>
+</plist>

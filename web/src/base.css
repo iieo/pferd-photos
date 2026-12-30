@@ -1,0 +1,169 @@
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('./fonts/bricolage-grotesque.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #15161c;
+  --quiet: #5b5e6a;
+  --fill: #f0f1f3;
+  --fill-strong: #e3e5e9;
+  --line: #dfe1e6;
+  --danger: #b3261e;
+  --shade: rgb(0 0 0 / 45%);
+  --side: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0d0e12;
+    --ink: #f6f7f9;
+    --quiet: #a5a8b3;
+    --fill: #202127;
+    --fill-strong: #2e3038;
+    --line: #2b2d35;
+    --danger: #ff9086;
+    --shade: rgb(0 0 0 / 65%);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 1rem/1.45 'Bricolage Grotesque',
+    system-ui,
+    sans-serif;
+  font-optical-sizing: auto;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* Headings only take the focus so that screen readers start there. */
+h1:focus,
+h1:focus-visible {
+  outline: none;
+}
+
+button,
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  button:not(:disabled, .primary, .tile):hover,
+  .file-button:hover {
+    background: var(--fill-strong);
+  }
+
+  .primary:not(:disabled):hover {
+    opacity: 0.85;
+  }
+}
+
+:focus-visible,
+.visually-hidden:focus-visible + .file-button {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--fill-strong);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 4s;
+  }
+}

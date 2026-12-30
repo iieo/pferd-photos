@@ -1,0 +1,52 @@
+# Starts Pferd Photos with its database. Settings are in .env, see .env.example and
+# docs/selbst-hosten.md.
+name: photos
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: pferd-photos-server
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      PHOTOS_DATABASE_URL: postgres://photos:${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}@database/photos
+      PHOTOS_STORAGE: ${PHOTOS_STORAGE:-/data}
+      # The reverse proxy on this machine arrives from the Docker network.
+      PHOTOS_TRUSTED_PROXIES: ${PHOTOS_TRUSTED_PROXIES:-172.16.0.0/12}
+    ports:
+      # Only for a reverse proxy on this machine, which adds TLS.
+      - "127.0.0.1:${PORT:-8080}:8080"
+    volumes:
+      - ${PHOTOS_FOLDER:-photos}:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Every upload and download holds a connection and a file. Beyond the memory limit Docker
+    # restarts the server instead of the whole machine running out.
+    ulimits:
+      nofile: 65536
+    mem_limit: ${SERVER_MEMORY:-2g}
+    pids_limit: 1024
+
+  database:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: photos
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      POSTGRES_DB: photos
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U photos"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  photos:
+  database:

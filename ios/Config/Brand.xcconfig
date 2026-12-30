@@ -1,0 +1,30 @@
+// Everything a white-label build changes lives here.
+APP_DISPLAY_NAME = Pferd Photos
+APP_BUNDLE_ID = app.pferdphotos.ios
+
+// Color of the main buttons and switches, six digits without #. Empty: black and white.
+APP_COLOR =
+APP_COLOR_DARK =
+
+// Name of an icon in App/Resources/Assets.xcassets.
+APP_ICON = AppIcon
+
+// Shown under "About". Two slashes start a comment here, so write https:/$()/example.org/imprint
+APP_SOURCE_URL =
+APP_IMPRINT_URL =
+APP_PRIVACY_URL =
+
+// Shared by the app and its widget. Apple creates it together with the first signed build.
+APP_GROUP = group.$(APP_BUNDLE_ID)
+
+// Suggested when someone sets up the backup, for example photos.example.org. Empty: people type it.
+APP_SERVER =
+
+// Where single sign-on returns to. The server needs PHOTOS_OIDC_APP_URL = pferdphotos://sso
+APP_LINK_SCHEME = pferdphotos
+
+// Passkeys only work with one domain that is fixed in the app. Set it, remove the slashes in the
+// line below it and name this app in PHOTOS_APPLE_APP_IDS. Needs a paid developer account.
+APP_PASSKEY_DOMAIN =
+APP_ENTITLEMENTS = Config/App.entitlements
+// APP_ENTITLEMENTS = Config/Passkeys.entitlements
