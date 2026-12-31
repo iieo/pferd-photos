@@ -86,6 +86,9 @@ pub enum ClientError {
     /// it, and everything the server has comes back.
     #[error("the local database is damaged")]
     DatabaseDamaged,
+    /// `Session::set_face_search` was not called, or all face data was deleted on any device.
+    #[error("looking for faces is switched off")]
+    FaceSearchOff,
     /// After `Session::close` or `Session::sign_out`. The account may still be signed in.
     #[error("this session was closed on this device")]
     Closed,

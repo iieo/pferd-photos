@@ -15,11 +15,13 @@ struct MapScreen: View {
 
     var body: some View {
         content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .pageTop("Karte")
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("Karte")
-            .navigationBarTitleDisplayMode(.inline)
-            .task(id: isAccepted ? library.revision : -1) { if isAccepted { points = await PhotoPoint.load(backup: library.backupOnly) } }
+            .task(id: isAccepted ? library.revision : -1) {
+                guard isAccepted else { return }
+                await LockedAlbums.shared.ready()
+                points = await PhotoPoint.load(backup: library.backupOnly, without: LockedAlbums.shared.photos)
+            }
             .navigationDestination(item: $opened) {
                 PhotoListScreen(source: .items(ids: $0.ids), title: String(localized: "An diesem Ort"))
             }
@@ -28,13 +30,17 @@ struct MapScreen: View {
     @ViewBuilder
     private var content: some View {
         if !isAccepted {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Die Karte kommt von Apple").font(.brand(26, .bold, relativeTo: .title)).accessibilityAddTraits(.isHeader)
-                Text("Apple sieht, welchen Ausschnitt du dir ansiehst. Deine Fotos bekommt Apple dabei nicht.").font(.brand(17)).foregroundStyle(Theme.muted)
-                Button("Karte anzeigen") { isAccepted = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Die Karte kommt von Apple").font(.brand(26, .bold, relativeTo: .title)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    Text("Apple sieht, welchen Ausschnitt du dir ansiehst. Deine Fotos bekommt Apple dabei nicht.").font(.brand(17)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    Button("Karte anzeigen") { isAccepted = true }.buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
+                }
+                .padding(24)
+                .frame(maxWidth: 520, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
-            .padding(24)
-            .frame(maxWidth: 520)
+            .scrollBounceBehavior(.basedOnSize)
         } else if let points {
             if points.isEmpty {
                 EmptyMessage(icon: "map", title: "Keine Orte", message: "Deine Fotos enthalten keinen Aufnahmeort.")
@@ -57,14 +63,14 @@ nonisolated final class PhotoPoint: NSObject, MKAnnotation, Sendable {
     }
 
     @concurrent
-    static func load(backup: [BackupPhoto]) async -> [PhotoPoint] {
+    static func load(backup: [BackupPhoto], without locked: Set<String>) async -> [PhotoPoint] {
         var points: [PhotoPoint] = []
         PhotoSource.all.fetch().enumerateObjects { asset, _, _ in
-            guard let coordinate = asset.location?.coordinate, CLLocationCoordinate2DIsValid(coordinate) else { return }
+            guard !locked.contains(asset.localIdentifier), let coordinate = asset.location?.coordinate, CLLocationCoordinate2DIsValid(coordinate) else { return }
             points.append(PhotoPoint(itemID: asset.localIdentifier, coordinate: coordinate))
         }
         guard !backup.isEmpty, let places = try? await Account.shared.openSession()?.locations() else { return points }
-        let wanted = Set(backup.map(\.fileID))
+        let wanted = Set(backup.map(\.fileID).filter { !locked.contains(PhotoItem.backupPrefix + $0) })
         for place in places where wanted.contains(place.fileId) {
             let coordinate = CLLocationCoordinate2D(latitude: place.location.lat, longitude: place.location.lon)
             guard CLLocationCoordinate2DIsValid(coordinate) else { continue }

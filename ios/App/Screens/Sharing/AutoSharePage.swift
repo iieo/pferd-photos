@@ -13,7 +13,7 @@ struct AutoSharePage: View {
     @State private var withExisting = false
     @State private var existing = 0
 
-    private var deviceAlbums: [Album] { library.albums.filter { !$0.isBackup } }
+    private var deviceAlbums: [Album] { library.albums.filter { !$0.isBackup && !$0.isLocked } }
     private var choice: AutoSharing.Choice { usesDays ? .days(from: from, to: to) : .folders(folders) }
 
     var body: some View {
@@ -79,7 +79,8 @@ struct AutoSharePage: View {
         }
         .task(id: choice) {
             withExisting = false
-            existing = await AutoSharing.photos(choice).count
+            await LockedAlbums.shared.ready()
+            existing = await AutoSharing.photos(choice).subtracting(LockedAlbums.shared.photos).count
         }
         .onChange(of: from) { if to < from { to = from } }
     }
@@ -113,8 +114,8 @@ struct AutoShareList: View {
                         Text(rule.choice.summary(library.albums)).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)
-                    Button("Ausschalten") { do { try AutoSharing.shared.turnOff(rule.album) } catch { errorMessage = ErrorText.text(error) } }
-                        .font(.brand(15, .semibold)).buttonStyle(.plain).frame(minHeight: 44)
+                    Button { do { try AutoSharing.shared.turnOff(rule.album) } catch { errorMessage = ErrorText.text(error) } } label: { Text("Ausschalten").font(.brand(15, .semibold)).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                        .buttonStyle(.plain)
                         .accessibilityLabel("Automatisches Teilen in „\(title)“ ausschalten")
                 }
                 .padding(.horizontal, 16)

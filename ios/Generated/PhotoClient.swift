@@ -1538,9 +1538,15 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func albums() async throws  -> [AlbumInfo]
     
     /**
-     * All faces with their embeddings, for grouping and suggestions on this device.
+     * All faces without what they are compared by, without photos in the trash.
      */
     func allFaces() async throws  -> [Face]
+    
+    /**
+     * The answer for a whole group, in one step. `Conflict` if it was answered on another
+     * device in the meantime, or if a face that was left out is no longer in it.
+     */
+    func answerFaces(answer: FaceAnswer) async throws  -> FaceUndo
     
     func autoShares() async throws  -> [AutoShare]
     
@@ -1549,7 +1555,10 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
      */
     func cancelUpload(fileId: String) async throws 
     
-    func changeFace(face: FaceRef, change: FaceChange) async throws 
+    /**
+     * Decisions about single faces, all or none.
+     */
+    func changeFaces(edits: [FaceEdit]) async throws  -> FaceUndo
     
     /**
      * Needs a confirmed session. Signs out all other devices.
@@ -1641,7 +1650,8 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func deleteComment(albumId: String, commentId: String) async throws 
     
     /**
-     * Deletes everything about faces and people, on all devices after the next sync.
+     * Deletes everything about faces and people, on all devices after the next sync, also what
+     * they have not sent yet. Looking for faces is then off everywhere.
      */
     func deleteFaceData() async throws 
     
@@ -1686,6 +1696,17 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
      */
     func emptyTrash() async throws 
     
+    /**
+     * For the same photos as `files_without_faces`.
+     */
+    func faceProgress(modelName: String, includeShared: Bool) async throws  -> FaceProgress
+    
+    /**
+     * Faces of this model with what they are compared by, in parts of about `limit` faces.
+     * Start without `after`, then pass on `FaceVectors::next_after`.
+     */
+    func faceVectors(modelName: String, after: String?, limit: UInt32) async throws  -> FaceVectors
+    
     func facesInFile(fileId: String) async throws  -> [Face]
     
     func file(id: String) async throws  -> FileDetails
@@ -1693,9 +1714,11 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func fileForLocalId(localId: String) async throws  -> String?
     
     /**
-     * Which own photos still have to be scanned with this model, newest first.
+     * Which photos still have to be scanned with this model, newest first. With
+     * `include_shared` also those of other people in shared albums. What is found there stays
+     * private too.
      */
-    func filesWithoutFaces(modelName: String, limit: UInt32) async throws  -> [String]
+    func filesWithoutFaces(modelName: String, limit: UInt32, includeShared: Bool) async throws  -> [String]
     
     /**
      * Finds an account by its exact address. The server limits how often this works.
@@ -1717,6 +1740,21 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func forgetMissing() async throws 
     
     /**
+     * What the grouping on this device has found, in one step. It never overrules a person:
+     * faces that were decided, rejected for this person, marked as bad or are gone are left
+     * out, and so are those of named and ignored people. Only faces without a person or in an
+     * unnamed group move, so groups that two devices have made can be put together. A group is
+     * only taken apart by faces that somebody has left out before, and not at all if a person
+     * has put it together.
+     *
+     * Every photo is written anew, so pass on a few hundred groupings at a time.
+     *
+     * Returns the person of each grouping, `None` if nothing was left of it. Two devices that
+     * put the same faces together get the same new group.
+     */
+    func groupFaces(groupings: [FaceGrouping]) async throws  -> [String?]
+    
+    /**
      * Photos from guests that wait for a decision, oldest first.
      */
     func inbox() async throws  -> [InboxFile]
@@ -1729,6 +1767,12 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
      * the album first, without it the error says how many there are.
      */
     func invite(albumId: String, accountId: String, role: AlbumRole, leaveOutUnsafe: Bool) async throws 
+    
+    /**
+     * Whether this device may look for faces. Off at first and again after
+     * `delete_face_data` on any device.
+     */
+    func isFaceSearchOn() async throws  -> Bool
     
     /**
      * Whether `picture` would answer without the network.
@@ -1775,9 +1819,15 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func locations() async throws  -> [FileLocation]
     
     /**
-     * Can be undone with `split_person`, because the faces keep their own person.
+     * The most bytes `SavedEdit::data` may have as UTF-8.
      */
-    func mergePeople(fromId: String, intoId: String) async throws 
+    func maxSavedEditBytes()  -> UInt32
+    
+    /**
+     * Both are the same from now on, under the name of `into_id` or under `name`. Faces keep
+     * their own person, so `split_person` separates them again later.
+     */
+    func mergePeople(fromId: String, intoId: String, name: String?) async throws  -> FaceUndo
     
     /**
      * A random id, needed before queueing both halves of a Live Photo.
@@ -1793,9 +1843,14 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func openMedia(fileId: String, kind: MediaKind) async throws  -> PhotoReader
     
     /**
-     * Without those that were merged into others. Most photos first.
+     * Without those that were merged into others, and without empty groups. Most photos first.
      */
     func people() async throws  -> [Person]
+    
+    /**
+     * Faces of a person or group, without photos in the trash.
+     */
+    func personFaces(personId: String) async throws  -> [Face]
     
     /**
      * Thumbnail or preview, decrypted. Comes from the disk if it was loaded before.
@@ -1841,12 +1896,23 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func rejectInboxFile(id: String) async throws 
     
     /**
+     * "Not Mia" for a group. It stays together, see `Person::rejected_person_ids`.
+     */
+    func rejectSuggestion(groupId: String, personId: String) async throws  -> FaceUndo
+    
+    /**
      * Ends the request of the trusted contact. `AlreadyClaimed` if they have the recovery key
      * already, then only a new one helps.
      */
     func rejectTrustedContact() async throws 
     
     func removeFromAlbum(id: String, fileIds: [String]) async throws 
+    
+    /**
+     * Takes faces out of a person, also those that were put there on purpose. Each gets a group
+     * of its own until the grouping sorts them. `Conflict` if one of them is no longer with this person.
+     */
+    func removeFromPerson(personId: String, faces: [FaceRef]) async throws  -> FaceUndo
     
     func removeFromStack(stackId: String, fileIds: [String]) async throws 
     
@@ -1863,7 +1929,7 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     /**
      * An empty name makes the person unnamed again.
      */
-    func renamePerson(personId: String, name: String) async throws 
+    func renamePerson(personId: String, name: String) async throws  -> FaceUndo
     
     /**
      * Provides the original again after `SourceMissing`, for example by a new export. It
@@ -1927,7 +1993,9 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func safeToRemoveLocalIds() async throws  -> [String]
     
     /**
-     * Result of the recognition on this device. Faces found before keep their person.
+     * Result of the recognition on this device. What was decided about a face stays, also when
+     * another model puts its box a little differently or does not find it anymore. Fails with
+     * `FaceSearchOff` or, if the photo was deleted meanwhile, with `NotFound`.
      */
     func saveFaces(fileId: String, modelName: String, faces: [DetectedFace]) async throws 
     
@@ -1947,13 +2015,26 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
      */
     func setCacheLimit(bytes: UInt64) async throws 
     
+    /**
+     * Only for this device. Names and groups stay when it is switched off.
+     */
+    func setFaceSearch(isOn: Bool) async throws 
+    
     func setFavorite(fileIds: [String], isFavorite: Bool) async throws 
     
     func setLike(albumId: String, fileId: String, isLiked: Bool) async throws 
     
-    func setPersonCover(personId: String, cover: FaceRef) async throws 
+    func setPersonCover(personId: String, cover: FaceRef) async throws  -> FaceUndo
     
-    func setPersonIgnored(personId: String, isIgnored: Bool) async throws 
+    func setPersonIgnored(personId: String, isIgnored: Bool) async throws  -> FaceUndo
+    
+    /**
+     * Keeps, replaces or removes how an own photo was edited, also while it still waits for
+     * its upload. Otherwise this needs a connection. `InvalidInput` names `saved_edit` if it
+     * is too large, and `original_file_id` if that is not an own photo in the library or in
+     * the queue.
+     */
+    func setSavedEdit(fileId: String, edit: SavedEdit?) async throws 
     
     func setSetting(name: String, valueJson: String) async throws 
     
@@ -1994,7 +2075,7 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     
     func signOutDevice(id: String) async throws 
     
-    func splitPerson(personId: String) async throws 
+    func splitPerson(personId: String) async throws  -> FaceUndo
     
     func stacks() async throws  -> [Stack]
     
@@ -2007,7 +2088,7 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
     func stopTelevision(television: Television) async throws 
     
     /**
-     * Ends a running `run_uploads` after the parts that are on their way.
+     * Ends a running `run_uploads` at once. Parts on their way are broken off and sent again later.
      */
     func stopUploads() 
     
@@ -2039,6 +2120,14 @@ public protocol PhotoSessionProtocol: AnyObject, Sendable {
      * Accounts that have named this one.
      */
     func trustedAccounts() async throws  -> [TrustedAccount]
+    
+    /**
+     * Restores exactly what was there before, for all faces and people of that change. What
+     * has been decided differently since, here or on another device, stays. Returns whether
+     * everything could be restored. That the grouping has moved a face since is no decision.
+     * Several changes are taken back in reverse order.
+     */
+    func undoFaces(undo: FaceUndo) async throws  -> Bool
     
     func uploads() async throws  -> [UploadStatus]
     
@@ -2298,7 +2387,7 @@ open func albums()async throws  -> [AlbumInfo]  {
 }
     
     /**
-     * All faces with their embeddings, for grouping and suggestions on this device.
+     * All faces without what they are compared by, without photos in the trash.
      */
 open func allFaces()async throws  -> [Face]  {
     return
@@ -2312,6 +2401,26 @@ open func allFaces()async throws  -> [Face]  {
             completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceTypeFace.lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * The answer for a whole group, in one step. `Conflict` if it was answered on another
+     * device in the meantime, or if a face that was left out is no longer in it.
+     */
+open func answerFaces(answer: FaceAnswer)async throws  -> FaceUndo  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_answer_faces(
+                        self.uniffiCloneHandle(),FfiConverterTypeFaceAnswer_lower(answer)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -2351,18 +2460,21 @@ open func cancelUpload(fileId: String)async throws   {
         )
 }
     
-open func changeFace(face: FaceRef, change: FaceChange)async throws   {
+    /**
+     * Decisions about single faces, all or none.
+     */
+open func changeFaces(edits: [FaceEdit])async throws  -> FaceUndo  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
-                uniffi_photo_ffi_fn_method_photosession_change_face(
-                        self.uniffiCloneHandle(),FfiConverterTypeFaceRef_lower(face),FfiConverterTypeFaceChange_lower(change)
+                uniffi_photo_ffi_fn_method_photosession_change_faces(
+                        self.uniffiCloneHandle(),FfiConverterSequenceTypeFaceEdit.lower(edits)
                 )
             },
-            pollFunc: ffi_photo_ffi_rust_future_poll_void,
-            completeFunc: ffi_photo_ffi_rust_future_complete_void,
-            freeFunc: ffi_photo_ffi_rust_future_free_void,
-            liftFunc: { $0 },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -2695,7 +2807,8 @@ open func deleteComment(albumId: String, commentId: String)async throws   {
 }
     
     /**
-     * Deletes everything about faces and people, on all devices after the next sync.
+     * Deletes everything about faces and people, on all devices after the next sync, also what
+     * they have not sent yet. Looking for faces is then off everywhere.
      */
 open func deleteFaceData()async throws   {
     return
@@ -2887,6 +3000,45 @@ open func emptyTrash()async throws   {
         )
 }
     
+    /**
+     * For the same photos as `files_without_faces`.
+     */
+open func faceProgress(modelName: String, includeShared: Bool)async throws  -> FaceProgress  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_face_progress(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(modelName),FfiConverterBool.lower(includeShared)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceProgress_lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Faces of this model with what they are compared by, in parts of about `limit` faces.
+     * Start without `after`, then pass on `FaceVectors::next_after`.
+     */
+open func faceVectors(modelName: String, after: String?, limit: UInt32)async throws  -> FaceVectors  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_face_vectors(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(modelName),FfiConverterOptionString.lower(after),FfiConverterUInt32.lower(limit)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceVectors_lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
 open func facesInFile(fileId: String)async throws  -> [Face]  {
     return
         try  await uniffiRustCallAsync(
@@ -2936,14 +3088,16 @@ open func fileForLocalId(localId: String)async throws  -> String?  {
 }
     
     /**
-     * Which own photos still have to be scanned with this model, newest first.
+     * Which photos still have to be scanned with this model, newest first. With
+     * `include_shared` also those of other people in shared albums. What is found there stays
+     * private too.
      */
-open func filesWithoutFaces(modelName: String, limit: UInt32)async throws  -> [String]  {
+open func filesWithoutFaces(modelName: String, limit: UInt32, includeShared: Bool)async throws  -> [String]  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_photo_ffi_fn_method_photosession_files_without_faces(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(modelName),FfiConverterUInt32.lower(limit)
+                        self.uniffiCloneHandle(),FfiConverterString.lower(modelName),FfiConverterUInt32.lower(limit),FfiConverterBool.lower(includeShared)
                 )
             },
             pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
@@ -3030,6 +3184,35 @@ open func forgetMissing()async throws   {
 }
     
     /**
+     * What the grouping on this device has found, in one step. It never overrules a person:
+     * faces that were decided, rejected for this person, marked as bad or are gone are left
+     * out, and so are those of named and ignored people. Only faces without a person or in an
+     * unnamed group move, so groups that two devices have made can be put together. A group is
+     * only taken apart by faces that somebody has left out before, and not at all if a person
+     * has put it together.
+     *
+     * Every photo is written anew, so pass on a few hundred groupings at a time.
+     *
+     * Returns the person of each grouping, `None` if nothing was left of it. Two devices that
+     * put the same faces together get the same new group.
+     */
+open func groupFaces(groupings: [FaceGrouping])async throws  -> [String?]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_group_faces(
+                        self.uniffiCloneHandle(),FfiConverterSequenceTypeFaceGrouping.lower(groupings)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceOptionString.lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
      * Photos from guests that wait for a decision, oldest first.
      */
 open func inbox()async throws  -> [InboxFile]  {
@@ -3067,6 +3250,26 @@ open func invite(albumId: String, accountId: String, role: AlbumRole, leaveOutUn
             completeFunc: ffi_photo_ffi_rust_future_complete_void,
             freeFunc: ffi_photo_ffi_rust_future_free_void,
             liftFunc: { $0 },
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Whether this device may look for faces. Off at first and again after
+     * `delete_face_data` on any device.
+     */
+open func isFaceSearchOn()async throws  -> Bool  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_is_face_search_on(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_i8,
+            completeFunc: ffi_photo_ffi_rust_future_complete_i8,
+            freeFunc: ffi_photo_ffi_rust_future_free_i8,
+            liftFunc: FfiConverterBool.lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -3235,20 +3438,33 @@ open func locations()async throws  -> [FileLocation]  {
 }
     
     /**
-     * Can be undone with `split_person`, because the faces keep their own person.
+     * The most bytes `SavedEdit::data` may have as UTF-8.
      */
-open func mergePeople(fromId: String, intoId: String)async throws   {
+open func maxSavedEditBytes() -> UInt32  {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_photo_ffi_fn_method_photosession_max_saved_edit_bytes(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Both are the same from now on, under the name of `into_id` or under `name`. Faces keep
+     * their own person, so `split_person` separates them again later.
+     */
+open func mergePeople(fromId: String, intoId: String, name: String?)async throws  -> FaceUndo  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_photo_ffi_fn_method_photosession_merge_people(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(fromId),FfiConverterString.lower(intoId)
+                        self.uniffiCloneHandle(),FfiConverterString.lower(fromId),FfiConverterString.lower(intoId),FfiConverterOptionString.lower(name)
                 )
             },
-            pollFunc: ffi_photo_ffi_rust_future_poll_void,
-            completeFunc: ffi_photo_ffi_rust_future_complete_void,
-            freeFunc: ffi_photo_ffi_rust_future_free_void,
-            liftFunc: { $0 },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -3302,7 +3518,7 @@ open func openMedia(fileId: String, kind: MediaKind)async throws  -> PhotoReader
 }
     
     /**
-     * Without those that were merged into others. Most photos first.
+     * Without those that were merged into others, and without empty groups. Most photos first.
      */
 open func people()async throws  -> [Person]  {
     return
@@ -3316,6 +3532,25 @@ open func people()async throws  -> [Person]  {
             completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceTypePerson.lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Faces of a person or group, without photos in the trash.
+     */
+open func personFaces(personId: String)async throws  -> [Face]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_person_faces(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(personId)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeFace.lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -3476,6 +3711,25 @@ open func rejectInboxFile(id: String)async throws   {
 }
     
     /**
+     * "Not Mia" for a group. It stays together, see `Person::rejected_person_ids`.
+     */
+open func rejectSuggestion(groupId: String, personId: String)async throws  -> FaceUndo  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_reject_suggestion(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(groupId),FfiConverterString.lower(personId)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
      * Ends the request of the trusted contact. `AlreadyClaimed` if they have the recovery key
      * already, then only a new one helps.
      */
@@ -3507,6 +3761,26 @@ open func removeFromAlbum(id: String, fileIds: [String])async throws   {
             completeFunc: ffi_photo_ffi_rust_future_complete_void,
             freeFunc: ffi_photo_ffi_rust_future_free_void,
             liftFunc: { $0 },
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Takes faces out of a person, also those that were put there on purpose. Each gets a group
+     * of its own until the grouping sorts them. `Conflict` if one of them is no longer with this person.
+     */
+open func removeFromPerson(personId: String, faces: [FaceRef])async throws  -> FaceUndo  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_remove_from_person(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(personId),FfiConverterSequenceTypeFaceRef.lower(faces)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -3568,7 +3842,7 @@ open func removePasskey(id: String)async throws   {
     /**
      * An empty name makes the person unnamed again.
      */
-open func renamePerson(personId: String, name: String)async throws   {
+open func renamePerson(personId: String, name: String)async throws  -> FaceUndo  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
@@ -3576,10 +3850,10 @@ open func renamePerson(personId: String, name: String)async throws   {
                         self.uniffiCloneHandle(),FfiConverterString.lower(personId),FfiConverterString.lower(name)
                 )
             },
-            pollFunc: ffi_photo_ffi_rust_future_poll_void,
-            completeFunc: ffi_photo_ffi_rust_future_complete_void,
-            freeFunc: ffi_photo_ffi_rust_future_free_void,
-            liftFunc: { $0 },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -3786,7 +4060,9 @@ open func safeToRemoveLocalIds()async throws  -> [String]  {
 }
     
     /**
-     * Result of the recognition on this device. Faces found before keep their person.
+     * Result of the recognition on this device. What was decided about a face stays, also when
+     * another model puts its box a little differently or does not find it anymore. Fails with
+     * `FaceSearchOff` or, if the photo was deleted meanwhile, with `NotFound`.
      */
 open func saveFaces(fileId: String, modelName: String, faces: [DetectedFace])async throws   {
     return
@@ -3883,6 +4159,25 @@ open func setCacheLimit(bytes: UInt64)async throws   {
         )
 }
     
+    /**
+     * Only for this device. Names and groups stay when it is switched off.
+     */
+open func setFaceSearch(isOn: Bool)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_set_face_search(
+                        self.uniffiCloneHandle(),FfiConverterBool.lower(isOn)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_void,
+            completeFunc: ffi_photo_ffi_rust_future_complete_void,
+            freeFunc: ffi_photo_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
 open func setFavorite(fileIds: [String], isFavorite: Bool)async throws   {
     return
         try  await uniffiRustCallAsync(
@@ -3915,7 +4210,7 @@ open func setLike(albumId: String, fileId: String, isLiked: Bool)async throws   
         )
 }
     
-open func setPersonCover(personId: String, cover: FaceRef)async throws   {
+open func setPersonCover(personId: String, cover: FaceRef)async throws  -> FaceUndo  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
@@ -3923,20 +4218,42 @@ open func setPersonCover(personId: String, cover: FaceRef)async throws   {
                         self.uniffiCloneHandle(),FfiConverterString.lower(personId),FfiConverterTypeFaceRef_lower(cover)
                 )
             },
-            pollFunc: ffi_photo_ffi_rust_future_poll_void,
-            completeFunc: ffi_photo_ffi_rust_future_complete_void,
-            freeFunc: ffi_photo_ffi_rust_future_free_void,
-            liftFunc: { $0 },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
     
-open func setPersonIgnored(personId: String, isIgnored: Bool)async throws   {
+open func setPersonIgnored(personId: String, isIgnored: Bool)async throws  -> FaceUndo  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_photo_ffi_fn_method_photosession_set_person_ignored(
                         self.uniffiCloneHandle(),FfiConverterString.lower(personId),FfiConverterBool.lower(isIgnored)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Keeps, replaces or removes how an own photo was edited, also while it still waits for
+     * its upload. Otherwise this needs a connection. `InvalidInput` names `saved_edit` if it
+     * is too large, and `original_file_id` if that is not an own photo in the library or in
+     * the queue.
+     */
+open func setSavedEdit(fileId: String, edit: SavedEdit?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_set_saved_edit(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(fileId),FfiConverterOptionTypeSavedEdit.lower(edit)
                 )
             },
             pollFunc: ffi_photo_ffi_rust_future_poll_void,
@@ -4084,7 +4401,7 @@ open func signOutDevice(id: String)async throws   {
         )
 }
     
-open func splitPerson(personId: String)async throws   {
+open func splitPerson(personId: String)async throws  -> FaceUndo  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
@@ -4092,10 +4409,10 @@ open func splitPerson(personId: String)async throws   {
                         self.uniffiCloneHandle(),FfiConverterString.lower(personId)
                 )
             },
-            pollFunc: ffi_photo_ffi_rust_future_poll_void,
-            completeFunc: ffi_photo_ffi_rust_future_complete_void,
-            freeFunc: ffi_photo_ffi_rust_future_free_void,
-            liftFunc: { $0 },
+            pollFunc: ffi_photo_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeFaceUndo_lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -4153,7 +4470,7 @@ open func stopTelevision(television: Television)async throws   {
 }
     
     /**
-     * Ends a running `run_uploads` after the parts that are on their way.
+     * Ends a running `run_uploads` at once. Parts on their way are broken off and sent again later.
      */
 open func stopUploads()  {try! rustCall() {
         uniffiCallStatus in
@@ -4258,6 +4575,28 @@ open func trustedAccounts()async throws  -> [TrustedAccount]  {
             completeFunc: ffi_photo_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_photo_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceTypeTrustedAccount.lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Restores exactly what was there before, for all faces and people of that change. What
+     * has been decided differently since, here or on another device, stays. Returns whether
+     * everything could be restored. That the grouping has moved a face since is no decision.
+     * Several changes are taken back in reverse order.
+     */
+open func undoFaces(undo: FaceUndo)async throws  -> Bool  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_photo_ffi_fn_method_photosession_undo_faces(
+                        self.uniffiCloneHandle(),FfiConverterTypeFaceUndo_lower(undo)
+                )
+            },
+            pollFunc: ffi_photo_ffi_rust_future_poll_i8,
+            completeFunc: ffi_photo_ffi_rust_future_complete_i8,
+            freeFunc: ffi_photo_ffi_rust_future_free_i8,
+            liftFunc: FfiConverterBool.lift,
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -5742,26 +6081,36 @@ public struct Face: Equatable, Hashable {
     public let fileId: String
     public let area: FaceBox
     public let score: Double
-    public let embedding: [Float]
     /**
      * Already follows merged people.
      */
     public let personId: String?
     public let byUser: Bool
+    /**
+     * Already follows merged people.
+     */
     public let rejectedPersonIds: [String]
+    /**
+     * Not to be used for comparing. The photo still belongs to the person.
+     */
     public let isBad: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, fileId: String, area: FaceBox, score: Double, embedding: [Float], 
+    public init(id: String, fileId: String, area: FaceBox, score: Double, 
         /**
          * Already follows merged people.
-         */personId: String?, byUser: Bool, rejectedPersonIds: [String], isBad: Bool) {
+         */personId: String?, byUser: Bool, 
+        /**
+         * Already follows merged people.
+         */rejectedPersonIds: [String], 
+        /**
+         * Not to be used for comparing. The photo still belongs to the person.
+         */isBad: Bool) {
         self.id = id
         self.fileId = fileId
         self.area = area
         self.score = score
-        self.embedding = embedding
         self.personId = personId
         self.byUser = byUser
         self.rejectedPersonIds = rejectedPersonIds
@@ -5788,7 +6137,6 @@ public struct FfiConverterTypeFace: FfiConverterRustBuffer {
                 fileId: FfiConverterString.read(from: &buf), 
                 area: FfiConverterTypeFaceBox.read(from: &buf), 
                 score: FfiConverterDouble.read(from: &buf), 
-                embedding: FfiConverterSequenceFloat.read(from: &buf), 
                 personId: FfiConverterOptionString.read(from: &buf), 
                 byUser: FfiConverterBool.read(from: &buf), 
                 rejectedPersonIds: FfiConverterSequenceString.read(from: &buf), 
@@ -5801,7 +6149,6 @@ public struct FfiConverterTypeFace: FfiConverterRustBuffer {
         FfiConverterString.write(value.fileId, into: &buf)
         FfiConverterTypeFaceBox.write(value.area, into: &buf)
         FfiConverterDouble.write(value.score, into: &buf)
-        FfiConverterSequenceFloat.write(value.embedding, into: &buf)
         FfiConverterOptionString.write(value.personId, into: &buf)
         FfiConverterBool.write(value.byUser, into: &buf)
         FfiConverterSequenceString.write(value.rejectedPersonIds, into: &buf)
@@ -5822,6 +6169,73 @@ public func FfiConverterTypeFace_lift(_ buf: RustBuffer) throws -> Face {
 #endif
 @Sendable public func FfiConverterTypeFace_lower(_ value: Face) -> RustBuffer {
     return FfiConverterTypeFace.lower(value)
+}
+
+
+/**
+ * The answer to "Who is this?".
+ */
+public struct FaceAnswer: Equatable, Hashable {
+    public let groupId: String
+    /**
+     * These get a group each, which is never the one from the answer. The grouping sorts them.
+     */
+    public let leftOut: [FaceRef]
+    public let action: FaceAction
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(groupId: String, 
+        /**
+         * These get a group each, which is never the one from the answer. The grouping sorts them.
+         */leftOut: [FaceRef], action: FaceAction) {
+        self.groupId = groupId
+        self.leftOut = leftOut
+        self.action = action
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FaceAnswer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFaceAnswer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FaceAnswer {
+        return
+            try FaceAnswer(
+                groupId: FfiConverterString.read(from: &buf), 
+                leftOut: FfiConverterSequenceTypeFaceRef.read(from: &buf), 
+                action: FfiConverterTypeFaceAction.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FaceAnswer, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.groupId, into: &buf)
+        FfiConverterSequenceTypeFaceRef.write(value.leftOut, into: &buf)
+        FfiConverterTypeFaceAction.write(value.action, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFaceAnswer_lift(_ buf: RustBuffer) throws -> FaceAnswer {
+    return try FfiConverterTypeFaceAnswer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFaceAnswer_lower(_ value: FaceAnswer) -> RustBuffer {
+    return FfiConverterTypeFaceAnswer.lower(value)
 }
 
 
@@ -5890,6 +6304,177 @@ public func FfiConverterTypeFaceBox_lift(_ buf: RustBuffer) throws -> FaceBox {
 }
 
 
+public struct FaceEdit: Equatable, Hashable {
+    public let face: FaceRef
+    public let change: FaceChange
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(face: FaceRef, change: FaceChange) {
+        self.face = face
+        self.change = change
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FaceEdit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFaceEdit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FaceEdit {
+        return
+            try FaceEdit(
+                face: FfiConverterTypeFaceRef.read(from: &buf), 
+                change: FfiConverterTypeFaceChange.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FaceEdit, into buf: inout [UInt8]) {
+        FfiConverterTypeFaceRef.write(value.face, into: &buf)
+        FfiConverterTypeFaceChange.write(value.change, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFaceEdit_lift(_ buf: RustBuffer) throws -> FaceEdit {
+    return try FfiConverterTypeFaceEdit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFaceEdit_lower(_ value: FaceEdit) -> RustBuffer {
+    return FfiConverterTypeFaceEdit.lower(value)
+}
+
+
+/**
+ * Faces the grouping on this device puts together.
+ */
+public struct FaceGrouping: Equatable, Hashable {
+    /**
+     * `None` for a new group.
+     */
+    public let personId: String?
+    public let faces: [FaceRef]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * `None` for a new group.
+         */personId: String?, faces: [FaceRef]) {
+        self.personId = personId
+        self.faces = faces
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FaceGrouping: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFaceGrouping: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FaceGrouping {
+        return
+            try FaceGrouping(
+                personId: FfiConverterOptionString.read(from: &buf), 
+                faces: FfiConverterSequenceTypeFaceRef.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FaceGrouping, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.personId, into: &buf)
+        FfiConverterSequenceTypeFaceRef.write(value.faces, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFaceGrouping_lift(_ buf: RustBuffer) throws -> FaceGrouping {
+    return try FfiConverterTypeFaceGrouping.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFaceGrouping_lower(_ value: FaceGrouping) -> RustBuffer {
+    return FfiConverterTypeFaceGrouping.lower(value)
+}
+
+
+public struct FaceProgress: Equatable, Hashable {
+    public let scanned: UInt32
+    public let total: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(scanned: UInt32, total: UInt32) {
+        self.scanned = scanned
+        self.total = total
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FaceProgress: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFaceProgress: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FaceProgress {
+        return
+            try FaceProgress(
+                scanned: FfiConverterUInt32.read(from: &buf), 
+                total: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FaceProgress, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.scanned, into: &buf)
+        FfiConverterUInt32.write(value.total, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFaceProgress_lift(_ buf: RustBuffer) throws -> FaceProgress {
+    return try FfiConverterTypeFaceProgress.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFaceProgress_lower(_ value: FaceProgress) -> RustBuffer {
+    return FfiConverterTypeFaceProgress.lower(value)
+}
+
+
 public struct FaceRef: Equatable, Hashable {
     public let fileId: String
     public let faceId: String
@@ -5944,6 +6529,152 @@ public func FfiConverterTypeFaceRef_lift(_ buf: RustBuffer) throws -> FaceRef {
 }
 
 
+/**
+ * Takes a change back, see `Session::undo_faces`. Only for as long as the app runs.
+ */
+public struct FaceUndo: Equatable, Hashable {
+    /**
+     * Set if faces were left out or removed: the group of the first one.
+     */
+    public let newGroupId: String?
+    public let stepsJson: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Set if faces were left out or removed: the group of the first one.
+         */newGroupId: String?, stepsJson: String) {
+        self.newGroupId = newGroupId
+        self.stepsJson = stepsJson
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FaceUndo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFaceUndo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FaceUndo {
+        return
+            try FaceUndo(
+                newGroupId: FfiConverterOptionString.read(from: &buf), 
+                stepsJson: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FaceUndo, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.newGroupId, into: &buf)
+        FfiConverterString.write(value.stepsJson, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFaceUndo_lift(_ buf: RustBuffer) throws -> FaceUndo {
+    return try FfiConverterTypeFaceUndo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFaceUndo_lower(_ value: FaceUndo) -> RustBuffer {
+    return FfiConverterTypeFaceUndo.lower(value)
+}
+
+
+/**
+ * Faces of one model with what they are compared by.
+ */
+public struct FaceVectors: Equatable, Hashable {
+    public let faces: [Face]
+    /**
+     * Numbers per face.
+     */
+    public let dimensions: UInt32
+    /**
+     * `dimensions` numbers for each of `faces` in the same order, as float32, little endian.
+     */
+    public let values: Data
+    /**
+     * Pass it on to get the next ones. `None` at the end.
+     */
+    public let nextAfter: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(faces: [Face], 
+        /**
+         * Numbers per face.
+         */dimensions: UInt32, 
+        /**
+         * `dimensions` numbers for each of `faces` in the same order, as float32, little endian.
+         */values: Data, 
+        /**
+         * Pass it on to get the next ones. `None` at the end.
+         */nextAfter: String?) {
+        self.faces = faces
+        self.dimensions = dimensions
+        self.values = values
+        self.nextAfter = nextAfter
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension FaceVectors: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFaceVectors: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FaceVectors {
+        return
+            try FaceVectors(
+                faces: FfiConverterSequenceTypeFace.read(from: &buf), 
+                dimensions: FfiConverterUInt32.read(from: &buf), 
+                values: FfiConverterData.read(from: &buf), 
+                nextAfter: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FaceVectors, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeFace.write(value.faces, into: &buf)
+        FfiConverterUInt32.write(value.dimensions, into: &buf)
+        FfiConverterData.write(value.values, into: &buf)
+        FfiConverterOptionString.write(value.nextAfter, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFaceVectors_lift(_ buf: RustBuffer) throws -> FaceVectors {
+    return try FfiConverterTypeFaceVectors.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFaceVectors_lower(_ value: FaceVectors) -> RustBuffer {
+    return FfiConverterTypeFaceVectors.lower(value)
+}
+
+
 public struct FileDetails: Equatable, Hashable {
     public let id: String
     public let ownerId: String
@@ -5962,6 +6693,10 @@ public struct FileDetails: Equatable, Hashable {
      * Only for own files.
      */
     public let location: Location?
+    /**
+     * Only for own files.
+     */
+    public let savedEdit: SavedEdit?
     /**
      * Otherwise it could tell a location and cannot be put into shared albums or links.
      * Its kind is not known completely, or it is damaged.
@@ -5983,6 +6718,9 @@ public struct FileDetails: Equatable, Hashable {
          * Only for own files.
          */location: Location?, 
         /**
+         * Only for own files.
+         */savedEdit: SavedEdit?, 
+        /**
          * Otherwise it could tell a location and cannot be put into shared albums or links.
          * Its kind is not known completely, or it is damaged.
          */isLocationRemoved: Bool, originalBytes: UInt64?, available: [MediaKind], livePartnerId: String?, uploadedAt: Int64, trashedAt: Int64?, isFavorite: Bool, isArchived: Bool, albumIds: [String]) {
@@ -6000,6 +6738,7 @@ public struct FileDetails: Equatable, Hashable {
         self.caption = caption
         self.camera = camera
         self.location = location
+        self.savedEdit = savedEdit
         self.isLocationRemoved = isLocationRemoved
         self.originalBytes = originalBytes
         self.available = available
@@ -6041,6 +6780,7 @@ public struct FfiConverterTypeFileDetails: FfiConverterRustBuffer {
                 caption: FfiConverterOptionString.read(from: &buf), 
                 camera: FfiConverterOptionTypeCamera.read(from: &buf), 
                 location: FfiConverterOptionTypeLocation.read(from: &buf), 
+                savedEdit: FfiConverterOptionTypeSavedEdit.read(from: &buf), 
                 isLocationRemoved: FfiConverterBool.read(from: &buf), 
                 originalBytes: FfiConverterOptionUInt64.read(from: &buf), 
                 available: FfiConverterSequenceTypeMediaKind.read(from: &buf), 
@@ -6068,6 +6808,7 @@ public struct FfiConverterTypeFileDetails: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.caption, into: &buf)
         FfiConverterOptionTypeCamera.write(value.camera, into: &buf)
         FfiConverterOptionTypeLocation.write(value.location, into: &buf)
+        FfiConverterOptionTypeSavedEdit.write(value.savedEdit, into: &buf)
         FfiConverterBool.write(value.isLocationRemoved, into: &buf)
         FfiConverterOptionUInt64.write(value.originalBytes, into: &buf)
         FfiConverterSequenceTypeMediaKind.write(value.available, into: &buf)
@@ -6803,21 +7544,40 @@ public func FfiConverterTypePasskeyRequest_lift(_ buf: RustBuffer) throws -> Pas
 }
 
 
+/**
+ * Someone on photos. Without a name it is a group of similar faces.
+ */
 public struct Person: Equatable, Hashable {
     public let id: String
     public let name: String?
     public let isIgnored: Bool
+    /**
+     * The chosen face. `None` if there is none, or if it is gone or bad.
+     */
     public let cover: FaceRef?
     public let fileCount: UInt32
+    public let faceCount: UInt32
+    /**
+     * Who this is not. For a group: suggestions that were turned down.
+     */
+    public let rejectedPersonIds: [String]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(id: String, name: String?, isIgnored: Bool, cover: FaceRef?, fileCount: UInt32) {
+    public init(id: String, name: String?, isIgnored: Bool, 
+        /**
+         * The chosen face. `None` if there is none, or if it is gone or bad.
+         */cover: FaceRef?, fileCount: UInt32, faceCount: UInt32, 
+        /**
+         * Who this is not. For a group: suggestions that were turned down.
+         */rejectedPersonIds: [String]) {
         self.id = id
         self.name = name
         self.isIgnored = isIgnored
         self.cover = cover
         self.fileCount = fileCount
+        self.faceCount = faceCount
+        self.rejectedPersonIds = rejectedPersonIds
     }
 
     
@@ -6840,7 +7600,9 @@ public struct FfiConverterTypePerson: FfiConverterRustBuffer {
                 name: FfiConverterOptionString.read(from: &buf), 
                 isIgnored: FfiConverterBool.read(from: &buf), 
                 cover: FfiConverterOptionTypeFaceRef.read(from: &buf), 
-                fileCount: FfiConverterUInt32.read(from: &buf)
+                fileCount: FfiConverterUInt32.read(from: &buf), 
+                faceCount: FfiConverterUInt32.read(from: &buf), 
+                rejectedPersonIds: FfiConverterSequenceString.read(from: &buf)
         )
     }
 
@@ -6850,6 +7612,8 @@ public struct FfiConverterTypePerson: FfiConverterRustBuffer {
         FfiConverterBool.write(value.isIgnored, into: &buf)
         FfiConverterOptionTypeFaceRef.write(value.cover, into: &buf)
         FfiConverterUInt32.write(value.fileCount, into: &buf)
+        FfiConverterUInt32.write(value.faceCount, into: &buf)
+        FfiConverterSequenceString.write(value.rejectedPersonIds, into: &buf)
     }
 }
 
@@ -6866,6 +7630,79 @@ public func FfiConverterTypePerson_lift(_ buf: RustBuffer) throws -> Person {
 #endif
 @Sendable public func FfiConverterTypePerson_lower(_ value: Person) -> RustBuffer {
     return FfiConverterTypePerson.lower(value)
+}
+
+
+/**
+ * How a photo was edited, to open the edit again later. Nobody else gets it.
+ */
+public struct SavedEdit: Equatable, Hashable {
+    /**
+     * In the app's own format, which should name its version. At most
+     * `Session::max_saved_edit_bytes`.
+     */
+    public let data: String
+    /**
+     * The unchanged photo, a file of its own. `None` if it was deleted for good, and as long
+     * as this device does not know it.
+     */
+    public let originalFileId: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * In the app's own format, which should name its version. At most
+         * `Session::max_saved_edit_bytes`.
+         */data: String, 
+        /**
+         * The unchanged photo, a file of its own. `None` if it was deleted for good, and as long
+         * as this device does not know it.
+         */originalFileId: String?) {
+        self.data = data
+        self.originalFileId = originalFileId
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SavedEdit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSavedEdit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SavedEdit {
+        return
+            try SavedEdit(
+                data: FfiConverterString.read(from: &buf), 
+                originalFileId: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SavedEdit, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.data, into: &buf)
+        FfiConverterOptionString.write(value.originalFileId, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSavedEdit_lift(_ buf: RustBuffer) throws -> SavedEdit {
+    return try FfiConverterTypeSavedEdit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeSavedEdit_lower(_ value: SavedEdit) -> RustBuffer {
+    return FfiConverterTypeSavedEdit.lower(value)
 }
 
 
@@ -7988,6 +8825,10 @@ public struct UploadRequest: Equatable, Hashable {
      * its own.
      */
     public var caption: String?
+    /**
+     * A photo that is already in the library keeps its own, see `Session::set_saved_edit`.
+     */
+    public var savedEdit: SavedEdit?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -8012,7 +8853,10 @@ public struct UploadRequest: Equatable, Hashable {
         /**
          * The description, at most 4000 characters. A photo that is already in the library keeps
          * its own.
-         */caption: String? = nil) {
+         */caption: String? = nil, 
+        /**
+         * A photo that is already in the library keeps its own, see `Session::set_saved_edit`.
+         */savedEdit: SavedEdit? = nil) {
         self.path = path
         self.deleteWhenDone = deleteWhenDone
         self.name = name
@@ -8034,6 +8878,7 @@ public struct UploadRequest: Equatable, Hashable {
         self.livePartnerId = livePartnerId
         self.localId = localId
         self.caption = caption
+        self.savedEdit = savedEdit
     }
 
     
@@ -8072,7 +8917,8 @@ public struct FfiConverterTypeUploadRequest: FfiConverterRustBuffer {
                 fileId: FfiConverterOptionString.read(from: &buf), 
                 livePartnerId: FfiConverterOptionString.read(from: &buf), 
                 localId: FfiConverterOptionString.read(from: &buf), 
-                caption: FfiConverterOptionString.read(from: &buf)
+                caption: FfiConverterOptionString.read(from: &buf), 
+                savedEdit: FfiConverterOptionTypeSavedEdit.read(from: &buf)
         )
     }
 
@@ -8098,6 +8944,7 @@ public struct FfiConverterTypeUploadRequest: FfiConverterRustBuffer {
         FfiConverterOptionString.write(value.livePartnerId, into: &buf)
         FfiConverterOptionString.write(value.localId, into: &buf)
         FfiConverterOptionString.write(value.caption, into: &buf)
+        FfiConverterOptionTypeSavedEdit.write(value.savedEdit, into: &buf)
     }
 }
 
@@ -8610,6 +9457,10 @@ enum ClientError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
      */
     case DatabaseDamaged
     /**
+     * `Session::set_face_search` was not called, or all face data was deleted on any device.
+     */
+    case FaceSearchOff
+    /**
      * After `Session::close` or `Session::sign_out`. The account may still be signed in.
      */
     case Closed
@@ -8700,7 +9551,8 @@ public struct FfiConverterTypeClientError: FfiConverterRustBuffer {
             detail: try FfiConverterString.read(from: &buf)
             )
         case 31: return .DatabaseDamaged
-        case 32: return .Closed
+        case 32: return .FaceSearchOff
+        case 33: return .Closed
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -8851,8 +9703,12 @@ public struct FfiConverterTypeClientError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(31))
         
         
-        case .Closed:
+        case .FaceSearchOff:
             writeInt(&buf, Int32(32))
+        
+        
+        case .Closed:
+            writeInt(&buf, Int32(33))
         
         }
     }
@@ -8943,24 +9799,110 @@ public func FfiConverterTypeCodePurpose_lift(_ buf: RustBuffer) throws -> CodePu
 
 
 
+
+public enum FaceAction: Equatable, Hashable {
+    
+    /**
+     * The group is this person.
+     */
+    case existing(personId: String
+    )
+    /**
+     * The group is someone new.
+     */
+    case new(name: String
+    )
+    /**
+     * Nobody the person wants to name.
+     */
+    case ignore
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension FaceAction: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFaceAction: FfiConverterRustBuffer {
+    typealias SwiftType = FaceAction
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FaceAction {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .existing(personId: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .new(name: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .ignore
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FaceAction, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .existing(personId):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(personId, into: &buf)
+            
+        
+        case let .new(name):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(name, into: &buf)
+            
+        
+        case .ignore:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFaceAction_lift(_ buf: RustBuffer) throws -> FaceAction {
+    return try FfiConverterTypeFaceAction.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFaceAction_lower(_ value: FaceAction) -> RustBuffer {
+    return FfiConverterTypeFaceAction.lower(value)
+}
+
+
+
 /**
- * What the app decides about one face.
+ * What a person decides about one face. For the grouping see `Session::group_faces`.
  */
 
 public enum FaceChange: Equatable, Hashable {
     
-    /**
-     * `by_user` is false for assignments made by the grouping on this device.
-     */
-    case assign(personId: String, byUser: Bool
+    case assign(personId: String
     )
     /**
-     * Takes the face out of its person and remembers that it does not belong there.
+     * Remembers that the face is not this person. Takes it out only if it is with them, a
+     * face in another group stays there.
      */
     case reject(personId: String
     )
     /**
-     * Undoes `Reject`.
+     * Undoes `Reject`, but does not put the face back.
      */
     case allowAgain(personId: String
     )
@@ -8988,7 +9930,7 @@ public struct FfiConverterTypeFaceChange: FfiConverterRustBuffer {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
-        case 1: return .assign(personId: try FfiConverterString.read(from: &buf), byUser: try FfiConverterBool.read(from: &buf)
+        case 1: return .assign(personId: try FfiConverterString.read(from: &buf)
         )
         
         case 2: return .reject(personId: try FfiConverterString.read(from: &buf)
@@ -9010,10 +9952,9 @@ public struct FfiConverterTypeFaceChange: FfiConverterRustBuffer {
         switch value {
         
         
-        case let .assign(personId,byUser):
+        case let .assign(personId):
             writeInt(&buf, Int32(1))
             FfiConverterString.write(personId, into: &buf)
-            FfiConverterBool.write(byUser, into: &buf)
             
         
         case let .reject(personId):
@@ -10696,6 +11637,30 @@ fileprivate struct FfiConverterOptionTypePasskeyRequest: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeSavedEdit: FfiConverterRustBuffer {
+    typealias SwiftType = SavedEdit?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeSavedEdit.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeSavedEdit.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeSsoStatus: FfiConverterRustBuffer {
     typealias SwiftType = SsoStatus?
 
@@ -11091,6 +12056,81 @@ fileprivate struct FfiConverterSequenceTypeFace: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeFaceEdit: FfiConverterRustBuffer {
+    typealias SwiftType = [FaceEdit]
+
+    public static func write(_ value: [FaceEdit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFaceEdit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FaceEdit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FaceEdit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFaceEdit.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFaceGrouping: FfiConverterRustBuffer {
+    typealias SwiftType = [FaceGrouping]
+
+    public static func write(_ value: [FaceGrouping], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFaceGrouping.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FaceGrouping] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FaceGrouping]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFaceGrouping.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFaceRef: FfiConverterRustBuffer {
+    typealias SwiftType = [FaceRef]
+
+    public static func write(_ value: [FaceRef], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFaceRef.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FaceRef] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FaceRef]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFaceRef.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeFileLocation: FfiConverterRustBuffer {
     typealias SwiftType = [FileLocation]
 
@@ -11462,6 +12502,31 @@ fileprivate struct FfiConverterSequenceTypeMediaKind: FfiConverterRustBuffer {
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceOptionString: FfiConverterRustBuffer {
+    typealias SwiftType = [String?]
+
+    public static func write(_ value: [String?], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterOptionString.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String?] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [String?]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterOptionString.read(from: &buf))
+        }
+        return seq
+    }
+}
 private let UNIFFI_RUST_FUTURE_POLL_READY: Int8 = 0
 private let UNIFFI_RUST_FUTURE_POLL_WAKE: Int8 = 1
 
@@ -11625,7 +12690,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_albums() != 2975) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_all_faces() != 25195) {
+    if (uniffi_photo_ffi_checksum_method_photosession_all_faces() != 47565) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_photo_ffi_checksum_method_photosession_answer_faces() != 43263) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_auto_shares() != 48919) {
@@ -11634,7 +12702,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_cancel_upload() != 53003) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_change_face() != 64737) {
+    if (uniffi_photo_ffi_checksum_method_photosession_change_faces() != 39822) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_change_password() != 18565) {
@@ -11688,7 +12756,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_delete_comment() != 13051) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_delete_face_data() != 42351) {
+    if (uniffi_photo_ffi_checksum_method_photosession_delete_face_data() != 25510) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_delete_forever() != 64328) {
@@ -11721,6 +12789,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_empty_trash() != 59311) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_photo_ffi_checksum_method_photosession_face_progress() != 18429) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_photo_ffi_checksum_method_photosession_face_vectors() != 44396) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_photo_ffi_checksum_method_photosession_faces_in_file() != 33415) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -11730,7 +12804,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_file_for_local_id() != 47649) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_files_without_faces() != 28123) {
+    if (uniffi_photo_ffi_checksum_method_photosession_files_without_faces() != 49813) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_find_contact() != 22057) {
@@ -11745,10 +12819,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_forget_missing() != 3306) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_photo_ffi_checksum_method_photosession_group_faces() != 60896) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_photo_ffi_checksum_method_photosession_inbox() != 42115) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_invite() != 8118) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_photo_ffi_checksum_method_photosession_is_face_search_on() != 33808) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_is_picture_cached() != 17806) {
@@ -11778,7 +12858,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_locations() != 62248) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_merge_people() != 22461) {
+    if (uniffi_photo_ffi_checksum_method_photosession_max_saved_edit_bytes() != 34039) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_photo_ffi_checksum_method_photosession_merge_people() != 20158) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_new_id() != 50983) {
@@ -11790,7 +12873,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_open_media() != 5035) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_people() != 38811) {
+    if (uniffi_photo_ffi_checksum_method_photosession_people() != 59872) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_photo_ffi_checksum_method_photosession_person_faces() != 2360) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_picture() != 11088) {
@@ -11817,10 +12903,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_reject_inbox_file() != 17006) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_photo_ffi_checksum_method_photosession_reject_suggestion() != 19462) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_photo_ffi_checksum_method_photosession_reject_trusted_contact() != 5385) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_remove_from_album() != 59350) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_photo_ffi_checksum_method_photosession_remove_from_person() != 63598) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_remove_from_stack() != 14233) {
@@ -11832,7 +12924,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_remove_passkey() != 45286) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_rename_person() != 12971) {
+    if (uniffi_photo_ffi_checksum_method_photosession_rename_person() != 62719) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_replace_upload_source() != 30669) {
@@ -11865,7 +12957,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_safe_to_remove_local_ids() != 18731) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_save_faces() != 58822) {
+    if (uniffi_photo_ffi_checksum_method_photosession_save_faces() != 47554) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_server_url() != 62157) {
@@ -11883,16 +12975,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_set_cache_limit() != 3247) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_photo_ffi_checksum_method_photosession_set_face_search() != 51067) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_photo_ffi_checksum_method_photosession_set_favorite() != 50986) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_set_like() != 45902) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_set_person_cover() != 44295) {
+    if (uniffi_photo_ffi_checksum_method_photosession_set_person_cover() != 35321) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_set_person_ignored() != 4359) {
+    if (uniffi_photo_ffi_checksum_method_photosession_set_person_ignored() != 40802) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_photo_ffi_checksum_method_photosession_set_saved_edit() != 28490) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_set_setting() != 5513) {
@@ -11916,7 +13014,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_sign_out_device() != 26708) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_split_person() != 43293) {
+    if (uniffi_photo_ffi_checksum_method_photosession_split_person() != 9258) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_stacks() != 32497) {
@@ -11928,7 +13026,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_photo_ffi_checksum_method_photosession_stop_television() != 59459) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_photo_ffi_checksum_method_photosession_stop_uploads() != 48939) {
+    if (uniffi_photo_ffi_checksum_method_photosession_stop_uploads() != 2183) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_sync() != 5731) {
@@ -11944,6 +13042,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_trusted_accounts() != 64536) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_photo_ffi_checksum_method_photosession_undo_faces() != 44370) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_photo_ffi_checksum_method_photosession_uploads() != 16663) {

@@ -7,7 +7,19 @@ import SwiftUI
 struct DetailsView: View {
     let item: PhotoItem
     let actions: PhotoActions
-    var body: some View { SheetPage(title: "Informationen", isLong: true) { DetailsList(item: item, actions: actions) } }
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PageHeader(title: "Informationen", close: { dismiss() }).padding(.top, 10)
+            ScrollView { DetailsList(item: item, actions: actions).padding(.bottom, 16) }.scrollBounceBehavior(.basedOnSize)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.hidden)
+        .presentationBackground(Theme.sheet)
+        .foregroundStyle(Theme.ink)
+        .tint(Theme.ink)
+    }
 }
 
 struct DetailsList: View {
@@ -16,24 +28,45 @@ struct DetailsList: View {
     @Environment(Account.self) private var account
     @Environment(BackupEngine.self) private var engine
     @Environment(\.openURL) private var openURL
-    @State private var file: FileFacts?
-    @State private var albums: [String] = []
-    @State private var place: CLLocationCoordinate2D?
+    @State private var loaded: Facts?
+    /// The photo whose faces are known.
+    @State private var facesOf: String?
+    /// The photo that has waited long enough for the server.
+    @State private var lateFor: String?
+    @State private var height = Self.lastHeight
+    private static var lastHeight: CGFloat = 180
+
+    private struct Facts {
+        let id: String
+        var file: FileFacts?
+        var albums: [String] = []
+        var place: CLLocationCoordinate2D?
+    }
+
+    /// Never what belongs to the photo before.
+    private var facts: Facts? { loaded?.id == item.id ? loaded : nil }
+    /// Everything appears at once, until then the list stays as tall as it was.
+    private var isShown: Bool { facts != nil && facesOf == item.id || lateFor == item.id }
 
     var body: some View {
         VStack(spacing: 0) {
-            fact(item.isVideo ? "video" : "photo", file?.name ?? " ", Text(measures))
+            fact(item.isVideo ? "video" : "photo", name, Text(measures))
                 .accessibilityIdentifier("info-file")
             backup
-            if let camera = file?.camera {
+            if isShown, let camera = facts?.file?.camera {
                 Line()
                 fact("camera", camera, Text("Kamera"))
             }
-            if !albums.isEmpty {
+            FacePhotoRow(item: item) { [id = item.id] in facesOf = id }
+                .frame(maxHeight: isShown ? nil : 0, alignment: .top)
+                .clipped()
+                .allowsHitTesting(isShown)
+                .accessibilityHidden(!isShown)
+            if isShown, let albums = facts?.albums, !albums.isEmpty {
                 Line()
                 fact("rectangle.stack", albums.formatted(), Text("Alben"))
             }
-            if let location = place {
+            if isShown, let location = facts?.place {
                 Line()
                 Button { openMap(location) } label: {
                     fact("mappin.and.ellipse", String(localized: "In Apple Karten öffnen"), Text(coordinates(location)), leadsOut: true)
@@ -41,23 +74,40 @@ struct DetailsList: View {
                 .buttonStyle(.plain)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+            guard isShown else { return }
+            (height, Self.lastHeight) = (new, new)
+        }
+        .frame(minHeight: isShown ? nil : height, alignment: .top)
+        .onChange(of: item.id) { (facesOf, lateFor) = (nil, nil) }
         .task(id: item) { await load() }
+        .task(id: item.id) {
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { lateFor = item.id }
+        }
     }
 
     private func load() async {
-        file = nil
+        var new = Facts(id: item.id)
         switch item {
         case .device(let asset):
-            albums = Self.albumTitles(asset)
-            place = asset.location?.coordinate
-            let loaded = await FileFacts.load(asset)
-            if !Task.isCancelled { file = loaded }
+            new.albums = Self.albumTitles(asset)
+            new.place = asset.location?.coordinate
+            new.file = await FileFacts.load(asset)
         case .backup(let photo):
-            guard let details = try? await account.openSession()?.file(id: photo.fileID), !Task.isCancelled else { return }
-            albums = account.snapshot?.albums.filter { details.albumIds.contains($0.id) }.map(\.title) ?? []
-            place = details.location.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
-            file = FileFacts(name: details.name, bytes: details.originalBytes.map { Int(clamping: $0) }, camera: details.camera?.model)
+            if let details = try? await account.openSession()?.file(id: photo.fileID) {
+                new.albums = account.snapshot?.albums.filter { details.albumIds.contains($0.id) }.map(\.title) ?? []
+                new.place = details.location.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+                new.file = FileFacts(name: details.name, bytes: details.originalBytes.map { Int(clamping: $0) }, camera: details.camera?.model)
+            }
         }
+        if !Task.isCancelled { loaded = new }
+    }
+
+    private var name: String {
+        if let name = facts?.file?.name { return name }
+        guard isShown else { return " " }
+        return item.isVideo ? String(localized: "Video") : String(localized: "Foto")
     }
 
     @ViewBuilder
@@ -85,7 +135,7 @@ struct DetailsList: View {
     private var measures: String {
         var parts = ["\(item.pixels.width) × \(item.pixels.height)"]
         if item.isVideo { parts.append(DateText.duration(item.duration)) }
-        if let bytes = file?.bytes { parts.append(bytes.formatted(.byteCount(style: .file))) }
+        if let bytes = facts?.file?.bytes { parts.append(bytes.formatted(.byteCount(style: .file))) }
         return parts.joined(separator: "   ")
     }
 

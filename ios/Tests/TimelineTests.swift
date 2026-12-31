@@ -76,41 +76,6 @@ struct GridZoomTests {
     }
 }
 
-struct SearchQueryTests {
-    private func parse(_ text: String, _ locale: String = "de_DE") -> SearchQuery? {
-        SearchQuery.parse(text, years: 2024...2026, calendar: berlin, locale: Locale(identifier: locale))
-    }
-
-    @Test func monthAndYear() {
-        #expect(parse("Juni 2024")?.dates == [date(2024, 6, 1, 0)..<date(2024, 7, 1, 0)])
-        #expect(parse("june 2024", "en_US")?.dates == [date(2024, 6, 1, 0)..<date(2024, 7, 1, 0)])
-    }
-
-    @Test func singleDay() {
-        #expect(parse("14. Juni 2024")?.dates == [date(2024, 6, 14, 0)..<date(2024, 6, 15, 0)])
-    }
-
-    @Test func monthWithoutYearCoversAllYears() {
-        #expect(parse("März")?.dates.count == 3)
-    }
-
-    @Test func leapDayOnlyWhereItExists() {
-        #expect(parse("29. Februar")?.dates.count == 1)
-        #expect(parse("31. Februar 2024") == nil)
-    }
-
-    @Test func combinesKindAndYear() {
-        let query = parse("Videos 2025")
-        #expect(query?.kinds == [.videos])
-        #expect(query?.dates.count == 1)
-    }
-
-    @Test(arguments: ["", "   ", "Fotos im", "31. Februar 2024"])
-    func rejectsWhatMeansNothing(text: String) {
-        #expect(parse(text) == nil)
-    }
-}
-
 struct MemoriesTests {
     @Test func skipsYearsWithoutTheDay() {
         let ranges = Memories.ranges(today: date(2024, 2, 29), years: 2019...2024, calendar: berlin)

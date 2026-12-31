@@ -10,7 +10,17 @@ use zeroize::Zeroizing;
 use crate::{ClientError, Result, encoding::Id};
 
 /// Every entry leads to the next version. Never change one that was released.
-const MIGRATIONS: [&str; 7] = [SCHEMA, RETRIES, OWNER_STATE, HOLDS, MEMORY, FULL, RETURNED];
+const MIGRATIONS: [&str; 9] = [
+    SCHEMA,
+    RETRIES,
+    OWNER_STATE,
+    HOLDS,
+    MEMORY,
+    FULL,
+    RETURNED,
+    FACES,
+    EDITS,
+];
 
 /// SQLite encrypted with SQLCipher. One connection writes, the other reads at the same time,
 /// so that scrolling does not wait for a running sync.
@@ -210,6 +220,51 @@ CREATE TABLE returned_entries (
 CREATE TABLE returned_albums (album_id BLOB PRIMARY KEY) WITHOUT ROWID;
 ";
 
+/// Everything about a face but the numbers it is compared by. `rejected` has ids separated by
+/// spaces. `forgotten_files` were deleted or are no longer shared, and their faces go too as
+/// soon as it is certain that they do not come back with the same sync.
+const FACES: &str = "
+DROP TABLE faces;
+CREATE TABLE faces (
+    file_id BLOB NOT NULL, face_id TEXT NOT NULL, person BLOB, by_user INTEGER NOT NULL,
+    bad INTEGER NOT NULL, score REAL NOT NULL, x REAL NOT NULL, y REAL NOT NULL,
+    width REAL NOT NULL, height REAL NOT NULL, rejected TEXT, PRIMARY KEY (file_id, face_id)
+) WITHOUT ROWID;
+CREATE INDEX faces_person ON faces (person);
+-- Has everything about people in one place, between the large records of the photos it would
+-- take many times as long to find.
+CREATE INDEX records_person ON records (album_id, id, json) WHERE kind = 'person' AND deleted = 0;
+CREATE TABLE face_scans (file_id BLOB PRIMARY KEY, model TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE forgotten_files (file_id BLOB PRIMARY KEY) WITHOUT ROWID;
+INSERT OR IGNORE INTO face_scans SELECT target, coalesce(json_extract(json, '$.model'), '')
+    FROM records WHERE kind = 'faces' AND NOT deleted AND json IS NOT NULL AND target IS NOT NULL;
+INSERT OR IGNORE INTO faces SELECT target, key,
+        CASE WHEN length(unhex(json_extract(face, '$.person.value'))) = 16
+             THEN unhex(json_extract(face, '$.person.value')) END,
+        coalesce(json_extract(face, '$.by_user.value'), 0),
+        coalesce(json_extract(face, '$.bad.value'), 0),
+        coalesce(json_extract(face, '$.score'), 0), json_extract(face, '$.box[0]'),
+        json_extract(face, '$.box[1]'), json_extract(face, '$.box[2]'),
+        json_extract(face, '$.box[3]'),
+        (SELECT group_concat(r.key, ' ') FROM json_each(face, '$.rejected') r
+         WHERE json_extract(r.value, '$.value'))
+    FROM (SELECT target, key, value AS face FROM records, json_each(records.json, '$.faces')
+          WHERE kind = 'faces' AND NOT deleted AND records.json IS NOT NULL
+              AND target IS NOT NULL);
+";
+
+/// `edited_from` is the unchanged original of an edited photo. `late_edits` still have to be
+/// written to files whose upload was already finished.
+const EDITS: &str = "
+ALTER TABLE files ADD COLUMN edited_from BLOB;
+CREATE INDEX files_edited ON files (edited_from) WHERE edited_from IS NOT NULL;
+CREATE TABLE late_edits (file_id BLOB PRIMARY KEY, edit TEXT NOT NULL) WITHOUT ROWID;
+UPDATE files SET edited_from = (SELECT unhex(json_extract(private, '$.edit.original'))
+    FROM file_data d WHERE d.id = files.id)
+    WHERE own AND id IN (SELECT id FROM file_data
+        WHERE length(unhex(json_extract(private, '$.edit.original'))) = 16);
+";
+
 impl Database {
     /// `DatabaseDamaged` also means that it belongs to another key.
     pub fn open(path: &Path, key: &[u8; 32]) -> Result<Self> {
@@ -385,6 +440,113 @@ mod tests {
             Database::open(&path, &[1; 32]),
             Err(ClientError::NewerVersion)
         ));
+    }
+
+    #[test]
+    fn edits_a_newer_version_has_written_are_found_after_the_update() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("a.db");
+        let old = connect(&path, &[1; 32]).unwrap();
+        for migration in &MIGRATIONS[..8] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", 8).unwrap();
+        let original = Id::random().unwrap();
+        let edited = format!(r#"{{"v":1,"edit":{{"data":"x","original":"{original}"}}}}"#);
+        let texts = [Some(edited.as_str()), Some(r#"{"v":1}"#), None];
+        for (n, text) in (0_i64..).zip(texts) {
+            let id = Id::random().unwrap();
+            old.execute(
+                "INSERT INTO files (id, owner, own, revision, created_at) VALUES (?1, ?1, 1, 1, ?2)",
+                rusqlite::params![id, n],
+            )
+            .unwrap();
+            old.execute(
+                "INSERT INTO file_data (id, private, sealed_metadata) VALUES (?, ?, x'')",
+                rusqlite::params![id, text],
+            )
+            .unwrap();
+        }
+        drop(old);
+        let database = Database::open(&path, &[1; 32]).unwrap();
+        let found: Vec<Option<Id>> = database
+            .read(|c| {
+                let mut rows = c.prepare("SELECT edited_from FROM files ORDER BY created_at")?;
+                let rows = rows.query_map([], |row| row.get(0))?;
+                Ok(rows.collect::<rusqlite::Result<_>>()?)
+            })
+            .unwrap();
+        assert_eq!(found, [Some(original), None, None]);
+    }
+
+    #[test]
+    fn faces_from_before_are_still_there() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("a.db");
+        let old = connect(&path, &[1; 32]).unwrap();
+        for migration in &MIGRATIONS[..7] {
+            old.execute_batch(migration).unwrap();
+        }
+        old.pragma_update(None, "user_version", 7).unwrap();
+        let (file, anna, ben) = (
+            Id::random().unwrap(),
+            Id::random().unwrap(),
+            Id::random().unwrap(),
+        );
+        let record = serde_json::json!({
+            "v": 1, "kind": "faces", "file_id": file.to_string(), "model": "m1", "scanned_at": 1,
+            "faces": {
+                "a": {"box": [0.1, 0.2, 0.3, 0.4], "score": 0.5, "embedding": "AAAA",
+                    "person": {"value": anna.to_string(), "at": 1},
+                    "by_user": {"value": true, "at": 1}, "bad": {"value": true, "at": 1},
+                    "rejected": {ben.to_string(): {"value": true, "at": 1},
+                        anna.to_string(): {"value": false, "at": 1}}},
+                "b": {"box": [0.5, 0.2, 0.3, 0.4], "score": 0.5},
+            },
+        });
+        old.execute(
+            "INSERT INTO records (id, album_id, revision, kind, target, json)
+             VALUES (?, zeroblob(16), 1, 'faces', ?, ?)",
+            rusqlite::params![Id::random().unwrap(), file, record.to_string()],
+        )
+        .unwrap();
+        drop(old);
+        let database = Database::open(&path, &[1; 32]).unwrap();
+        type Row = (Id, String, Option<Id>, bool, bool, f64, f64, Option<String>);
+        let rows: Vec<Row> = database
+            .read(|c| {
+                let mut rows = c.prepare(
+                    "SELECT file_id, face_id, person, by_user, bad, score, height, rejected
+                     FROM faces ORDER BY face_id",
+                )?;
+                let rows = rows.query_map([], |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                        row.get(6)?,
+                        row.get(7)?,
+                    ))
+                })?;
+                Ok(rows.collect::<rusqlite::Result<_>>()?)
+            })
+            .unwrap();
+        let (a, b) = ("a".to_owned(), "b".to_owned());
+        let rejected = Some(ben.to_string());
+        assert_eq!(
+            rows,
+            [
+                (file, a, Some(anna), true, true, 0.5, 0.4, rejected),
+                (file, b, None, false, false, 0.5, 0.4, None),
+            ]
+        );
+        let model: String = database
+            .read(|c| Ok(c.query_row("SELECT model FROM face_scans", [], |row| row.get(0))?))
+            .unwrap();
+        assert_eq!(model, "m1");
     }
 
     #[test]

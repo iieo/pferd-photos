@@ -6,7 +6,7 @@ struct SetupView: View {
     enum Page: Hashable { case server, start, email, code, login, organization, forgot, claim, claimCode, words, quiz, options }
 
     @Environment(Account.self) private var account
-    @Environment(SidebarControl.self) private var sidebar
+    @Environment(PanelControl.self) private var panel
     private let resuming: Bool
     private let leave: () -> Void
     private let firstAddress: String
@@ -40,12 +40,12 @@ struct SetupView: View {
     private var page: Page { pages.last ?? .server }
 
     var body: some View {
-        SidebarPage(title: title, page: page, back: back, keepsEntries: pages.count > 1) {
+        PanelPage(title: title, page: page, back: back, keepsEntries: pages.count > 1) {
             content
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
         }
-        .holdsSidebar(holds)
+        .holdsPanel(holds)
         .alert("Noch nicht alles gesichert", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { answer(false) } })) {
             Button("Trotzdem anmelden", role: .destructive) { answer(true) }
             Button("Abbrechen", role: .cancel) { answer(false) }
@@ -152,7 +152,7 @@ struct SetupView: View {
         let pairs: [(LocalizedStringKey, String?)] = [("Datenschutz", details?.privacyUrl), ("Impressum", details?.imprintUrl)]
         HStack(spacing: 20) {
             ForEach(Array(pairs.enumerated()), id: \.offset) { _, pair in
-                if let url = pair.1.flatMap(URL.init(string:)), url.scheme == "https" { Link(pair.0, destination: url).underline().frame(minHeight: 44) }
+                if let url = pair.1.flatMap(URL.init(string:)), url.scheme == "https" { Link(destination: url) { Text(pair.0).underline().frame(minWidth: 44, minHeight: 44).contentShape(.rect) } }
             }
         }
         .font(.brand(15))
@@ -318,7 +318,7 @@ struct SetupView: View {
             try await account.adopt(session, isRecoveryChecked: !isNew)
             (password, code, enteredWords, locked, ticket) = ("", "", "", nil, nil)
             // The same account keeps its choices.
-            if goesOn { sidebar.close() } else { pages = [isNew ? .words : .options] }
+            if goesOn { panel.close() } else { pages = [isNew ? .words : .options] }
         } catch {
             await account.reopen()
             throw error
@@ -342,10 +342,10 @@ struct SetupView: View {
         BackupOptions().padding(.horizontal, -16)
         Button {
             account.engine.settings.isOn = true
-            sidebar.close()
+            panel.close()
         } label: { Text("Sicherung starten").frame(maxWidth: .infinity) }
             .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("start-backup")
-        TextButton(title: "Später", id: "later") { sidebar.close() }
+        TextButton(title: "Später", id: "later") { panel.close() }
     }
 }

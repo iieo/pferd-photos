@@ -15,15 +15,23 @@ nonisolated struct PhotoList: Sendable {
     let stacks: [String: [String]]
     /// Index into `assets`, or the bitwise complement of an index into `backup`. `nil` when `assets` is everything.
     private let order: [Int32]?
+    /// How well a search was met, when that decides about the order.
+    let match: SearchMatch?
 
     static let empty = PhotoList(source: .items(ids: []), assets: PHFetchResult<PHAsset>(), backup: [], order: nil, dates: [])
 
-    private init(source: PhotoSource, assets: PHFetchResult<PHAsset>, backup: [BackupPhoto], order: [Int32]?, dates: [Date?], stacks: [String: [String]] = [:]) {
+    private init(source: PhotoSource, assets: PHFetchResult<PHAsset>, backup: [BackupPhoto], order: [Int32]?, dates: [Date?], stacks: [String: [String]] = [:], match: SearchMatch? = nil) {
         self.source = source
+        self.match = match
         self.assets = assets
         self.backup = backup
         self.order = order
         self.stacks = stacks
+        if let match {
+            let all = dates.isEmpty ? [] : [TimelineSection(start: nil, range: 0..<dates.count, title: match.title)]
+            (days, months) = (all, all)
+            return
+        }
         let calendar = Calendar.current
         days = TimelineBuilder.sections(for: dates, by: .day, calendar: calendar)
         months = TimelineBuilder.sections(for: dates, by: .month, calendar: calendar)
@@ -83,38 +91,53 @@ nonisolated struct PhotoList: Sendable {
         grouping == .day ? days : months
     }
 
-    /// `backupOnly` are the photos that are not on this device.
+    /// `backupOnly` are the photos that are not on this device, `locked` those that are left out,
+    /// `alsoInBackup` those that were in a locked album before they were deleted from this device.
     @concurrent
-    static func load(_ source: PhotoSource, snapshot: BackupSnapshot? = nil, backupOnly: [BackupPhoto] = [], stacks: PhotoStacks = PhotoStacks()) async -> PhotoList {
+    static func load(_ source: PhotoSource, snapshot: BackupSnapshot? = nil, backupOnly: [BackupPhoto] = [], stacks: PhotoStacks = PhotoStacks(), locked: Set<String> = [], alsoInBackup: Set<String> = [], people: [String: Set<String>] = [:]) async -> PhotoList {
+        func open(_ photos: [BackupPhoto]) -> [BackupPhoto] { locked.isEmpty ? photos : photos.filter { !locked.contains(PhotoItem.backup($0).id) } }
         switch source {
         case .trash, .archive, .backupAlbum, .backupStack:
-            let photos = await Account.photos(of: source)
+            let photos = open(await Account.photos(of: source))
             guard source != .trash, let snapshot else { return merge(source, PHFetchResult(), photos) }
             // What is also on this device is shown from here, that is faster and needs no connection.
             let names = Dictionary(snapshot.names.saved.lazy.filter { !AssetPart.isPart($0.key) }.map { ($0.value, $0.key) }) { first, _ in first }
             let assets = PhotoSource.items(ids: photos.compactMap { names[$0.fileID] }).fetch()
             var here: Set<String> = []
             assets.enumerateObjects { asset, _, _ in if let file = snapshot.names.saved[asset.localIdentifier] { here.insert(file) } }
-            return merge(source, assets, photos.filter { !here.contains($0.fileID) }, oldestFirst: snapshot.albums.first { .backupAlbum(id: $0.id) == source }?.isOldestFirst == true)
+            return merge(source, assets, photos.filter { !here.contains($0.fileID) }, hidden: locked.positions(in: assets), oldestFirst: snapshot.albums.first { .backupAlbum(id: $0.id) == source }?.isOldestFirst == true)
         case .all:
             let assets = source.fetch()
             let known = snapshot.map { Merge(assets: assets, snapshot: $0) }
-            let photos = known?.backupOnly ?? []
-            let behind = Behind(stacks, assets: assets, isHidden: known?.hidden ?? [], backup: photos)
-            return merge(source, assets, behind.isEmpty ? photos : photos.filter { !behind.photos.contains($0.fileID) }, hidden: (known?.hidden ?? []).union(behind.assets), stacks: behind.stacks)
-        case .search(let query) where !query.terms.isEmpty:
-            let ids = await NoteBook.shared.search(query.terms)
-            return merge(source, query.fetch(among: ids), backupOnly.filter { ids.contains(PhotoItem.backup($0).id) && query.matches($0) })
+            let photos = open(known?.backupOnly ?? [])
+            let hidden = (known?.hidden ?? []).union(locked.positions(in: assets))
+            let behind = Behind(stacks, assets: assets, isHidden: hidden, backup: photos)
+            return merge(source, assets, behind.isEmpty ? photos : photos.filter { !behind.photos.contains($0.fileID) }, hidden: hidden.union(behind.assets), stacks: behind.stacks)
+        case .search(let query) where query.needsLookup:
+            let photos = open(backupOnly)
+            let ranks = await SearchLookup.ranks(query, people: people, backup: photos, locked: locked)
+            return ranked(source, PhotoSource.items(ids: Array(ranks.keys)).fetch(), photos.filter { ranks[PhotoItem.backup($0).id] != nil }, ranks)
         case .search(let query) where query.leavesOutArchive:
             let assets = source.fetch()
-            var hidden: Set<Int> = []
+            var hidden = locked.positions(in: assets)
             if let snapshot, !snapshot.archived.isEmpty {
                 assets.enumerateObjects { asset, index, _ in if let file = snapshot.names.saved[asset.localIdentifier], snapshot.archived.contains(file) { hidden.insert(index) } }
             }
-            return merge(source, assets, source.matching(backupOnly), hidden: hidden)
+            return merge(source, assets, open(source.matching(backupOnly)), hidden: hidden)
         default:
-            return merge(source, source.fetch(), source.matching(backupOnly))
+            let assets = source.fetch()
+            let photos = alsoInBackup.isEmpty ? source.matching(backupOnly) : backupOnly.filter { alsoInBackup.contains(PhotoItem.backup($0).id) }
+            return merge(source, assets, open(photos), hidden: locked.positions(in: assets))
         }
+    }
+
+    /// The best first when some fit better than others, otherwise like everywhere the newest.
+    private static func ranked(_ source: PhotoSource, _ assets: PHFetchResult<PHAsset>, _ backup: [BackupPhoto], _ ranks: [String: Float]) -> PhotoList {
+        let list = merge(source, assets, backup)
+        let found = (0..<list.count).map { ranks[list.item(at: $0).id] ?? 0 }
+        guard let least = found.max(), least > 0 else { return list }
+        let sorted = found.indices.sorted { (found[$0], $0) < (found[$1], $1) }
+        return PhotoList(source: source, assets: assets, backup: backup, order: sorted.map { list.order?[$0] ?? Int32($0) }, dates: sorted.map { _ in nil }, match: least < SearchLookup.partly ? .best : .partly)
     }
 
     private static func merge(_ source: PhotoSource, _ assets: PHFetchResult<PHAsset>, _ backup: [BackupPhoto], hidden: Set<Int> = [], oldestFirst: Bool = false, stacks: [String: [String]] = [:]) -> PhotoList {
@@ -126,6 +149,15 @@ nonisolated struct PhotoList: Sendable {
         }
         let (order, merged) = Merge.order(device: dates, hidden: hidden, backup: backup.map(\.date))
         return PhotoList(source: source, assets: assets, backup: backup, order: oldestFirst ? order.reversed() : order, dates: oldestFirst ? merged.reversed() : merged, stacks: stacks)
+    }
+}
+
+private nonisolated extension Set<String> {
+    func positions(in assets: PHFetchResult<PHAsset>) -> Set<Int> {
+        guard !isEmpty else { return [] }
+        var found: Set<Int> = []
+        assets.enumerateObjects { asset, index, _ in if contains(asset.localIdentifier) { found.insert(index) } }
+        return found
     }
 }
 
@@ -303,8 +335,8 @@ private nonisolated extension Set {
 nonisolated struct Album: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
-    let count: Int
-    let cover: PhotoItem?
+    var count: Int
+    var cover: PhotoItem?
     let canAdd: Bool
     let canEdit: Bool
     /// In the backup and not in the photo library of this device.
@@ -320,6 +352,8 @@ nonisolated struct Album: Identifiable, Hashable, Sendable {
     var isOwnerChanged = false
     /// The last photo for it found no room.
     var isFull = false
+    /// Then count and cover are left out.
+    var isLocked = false
 
     var isOwn: Bool { role == .owner }
     var isShared: Bool { isBackup && !people.isEmpty }
@@ -410,7 +444,31 @@ final class PhotoLibrary {
     }
 
     func list(_ source: PhotoSource) async -> PhotoList {
-        await PhotoList.load(source, snapshot: snapshot, backupOnly: backupOnly)
+        let locks = LockedAlbums.shared
+        switch source {
+        // Reached only from a list that was already sorted out.
+        case .items, .burst, .backupStack: return await PhotoList.load(source, snapshot: snapshot, backupOnly: backupOnly)
+        case .album(let id), .backupAlbum(let id):
+            guard let entry = locks.entries[id] else { break }
+            return locks.isClosed(id) ? .empty : await PhotoList.load(source, snapshot: snapshot, backupOnly: backupOnly, alsoInBackup: entry.isBackup ? [] : entry.photos)
+        default: break
+        }
+        await locks.ready()
+        return await PhotoList.load(source, snapshot: snapshot, backupOnly: backupOnly, locked: locks.photos, people: await photos(for: source))
+    }
+
+    /// Everybody a search asks for, with the photos they are on.
+    private func photos(for source: PhotoSource) async -> [String: Set<String>] {
+        guard case .search(let query) = source else { return [:] }
+        var result: [String: Set<String>] = [:]
+        for person in Set(([query] + query.others).flatMap(\.people).joined()) { result[person] = Set(await FacePeople.shared.photos(with: [person]).map(\.id)) }
+        return result
+    }
+
+    /// Something was locked or unlocked.
+    func lockChanged() async {
+        reloadTask?.cancel()
+        await load()
     }
 
     /// Imports report many changes in a row, one reload shortly afterwards is enough.
@@ -429,17 +487,20 @@ final class PhotoLibrary {
     }
 
     private func load() async {
-        async let list = PhotoList.load(.all, snapshot: snapshot, stacks: stacks)
+        guard await LockedAlbums.shared.refresh(snapshot) else { return LockedAlbums.shared.whenReadable(reload: self) }
+        let locked = LockedAlbums.shared.photos
+        async let list = PhotoList.load(.all, snapshot: snapshot, stacks: stacks, locked: locked)
         async let albums = Self.loadAlbums()
-        async let favorites = Self.countFavorites()
-        async let photos = stacks.groups.isEmpty ? [] : everything().backup
+        async let favorites = Self.countFavorites(locked)
+        async let photos = stacks.groups.isEmpty && locked.isEmpty ? nil : everything().backup
         let loaded = await (list, albums, favorites, photos)
+        let shown = await Self.covering(loaded.1 + (snapshot?.albums ?? []), Set(LockedAlbums.shared.entries.keys), locked)
         guard !Task.isCancelled else { return }
         timeline = loaded.0
-        // Also those behind another one, they can be searched and opened.
-        backupOnly = loaded.0.stacks.isEmpty ? loaded.0.backup : loaded.3
-        self.albums = loaded.1 + (snapshot?.albums ?? [])
-        favoritesCount = loaded.2 + backupOnly.count(where: \.isFavorite)
+        // Also those behind another one or in a locked album, they can be opened from there.
+        backupOnly = loaded.3 ?? loaded.0.backup
+        self.albums = shown
+        favoritesCount = loaded.2 + backupOnly.count { $0.isFavorite && !locked.contains(PhotoItem.backup($0).id) }
         revision += 1
     }
 
@@ -453,8 +514,34 @@ final class PhotoLibrary {
     }
 
     @concurrent
-    private nonisolated static func countFavorites() async -> Int {
-        PhotoSource.favorites.fetch().count
+    private nonisolated static func countFavorites(_ locked: Set<String>) async -> Int {
+        let favorites = PhotoSource.favorites.fetch()
+        return favorites.count - locked.positions(in: favorites).count
+    }
+
+    /// Locked albums show nothing but their name, and the others nothing that is also in a locked one.
+    @concurrent
+    private nonisolated static func covering(_ albums: [Album], _ closed: Set<String>, _ locked: Set<String>) async -> [Album] {
+        guard !closed.isEmpty else { return albums }
+        var shown: [Album] = []
+        for var album in albums {
+            if closed.contains(album.id) {
+                album.isLocked = true
+                (album.cover, album.count) = (nil, 0)
+            } else if !locked.isEmpty, album.count > 0 {
+                if album.isBackup {
+                    let photos = await Account.photos(of: album.source).map(PhotoItem.backup)
+                    let open = photos.filter { !locked.contains($0.id) }
+                    if open.count != photos.count { (album.count, album.cover) = (open.count, album.cover.map { locked.contains($0.id) } == false ? album.cover : open.first) }
+                } else {
+                    let assets = album.source.fetch()
+                    let hidden = locked.positions(in: assets)
+                    if !hidden.isEmpty { (album.count, album.cover) = (assets.count - hidden.count, (0..<assets.count).first { !hidden.contains($0) }.map { .device(assets.object(at: $0)) }) }
+                }
+            }
+            shown.append(album)
+        }
+        return shown
     }
 
     @concurrent

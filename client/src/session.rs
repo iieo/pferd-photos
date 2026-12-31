@@ -268,7 +268,9 @@ impl Session {
                  DELETE FROM revoked_links; DELETE FROM album_keys;
                  DELETE FROM location_checks; DELETE FROM full_albums;
                  DELETE FROM returned_files; DELETE FROM returned_entries;
-                 DELETE FROM returned_albums;",
+                 DELETE FROM returned_albums;
+                 DELETE FROM face_scans; DELETE FROM forgotten_files;
+                 DELETE FROM late_edits;",
             )?;
             Ok(())
         })?;

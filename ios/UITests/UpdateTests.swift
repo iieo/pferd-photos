@@ -44,7 +44,9 @@ extension BackupWalkthroughTests {
         tap("delete")
         sleep(1)
         snap("u3-loeschen")
-        app.buttons.matching(NSPredicate(format: "label IN {'Hier und in der Sicherung löschen', 'In den Papierkorb legen'}")).firstMatch.tap()
+        // The new app puts a photo that is only in the backup into the trash without asking.
+        let question = app.buttons.matching(NSPredicate(format: "label IN {'Hier und in der Sicherung löschen', 'In den Papierkorb legen'}")).firstMatch
+        if question.waitForExistence(timeout: 5) { question.tap() }
         let allow = board.alerts.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'delete' OR label CONTAINS[c] 'löschen'")).firstMatch
         if allow.waitForExistence(timeout: 20) {
             sleep(1)
@@ -85,7 +87,7 @@ extension BackupWalkthroughTests {
         sleep(3)
         launch()
         app.buttons["tab-albums"].tap()
-        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Papierkorb' AND label CONTAINS '0'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Papierkorb' AND value == 'Leer'")).firstMatch.waitForExistence(timeout: 10))
         snap("n5-wiederhergestellt")
     }
 }

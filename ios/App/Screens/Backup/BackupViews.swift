@@ -3,66 +3,71 @@ import SwiftUI
 
 /// What is true about the backup right now, in one sentence, and what helps.
 struct BackupReport {
-    enum Help { case openAgain, tryAgain, runNow, signIn, checkWords, turnOn, freeStorage }
+    enum Help { case openAgain, tryAgain, runNow, signIn, checkWords, turnOn, freeStorage, goOn }
 
     let icon: String
     let title: String
     let detail: String
     var progress: Double?
     var help: Help?
+    /// Only this may make the card taller.
+    var needsAction = false
 
     static func make(_ account: Account, _ engine: BackupEngine) -> BackupReport {
         let left = engine.unsaved.count
         if account.phase == .ended {
-            return .init(icon: "exclamationmark.circle", title: String(localized: "Abgemeldet"), detail: String(localized: "Der Server hat dieses Gerät abgemeldet. Bis du dich neu anmeldest, wird nichts gesichert."), help: .signIn)
+            return .init(icon: "exclamationmark.circle", title: String(localized: "Abgemeldet"), detail: String(localized: "Der Server hat dieses Gerät abgemeldet. Bis du dich neu anmeldest, wird nichts gesichert."), help: .signIn, needsAction: true)
         }
         if account.phase == .failed {
             let reason = account.openingProblem.map(ErrorText.text) ?? ""
-            return .init(icon: "exclamationmark.circle", title: String(localized: "Dein Konto lässt sich nicht öffnen"), detail: String(localized: "Das liegt an diesem Gerät, nicht am Server. \(reason) Deine Fotos hier und die Sicherung auf dem Server sind nicht betroffen."), help: account.needsNewSignIn ? .signIn : .openAgain)
+            return .init(icon: "exclamationmark.circle", title: String(localized: "Dein Konto lässt sich nicht öffnen"), detail: String(localized: "Das liegt an diesem Gerät, nicht am Server. \(reason) Deine Fotos hier und die Sicherung auf dem Server sind nicht betroffen."), help: account.needsNewSignIn ? .signIn : .openAgain, needsAction: true)
         }
         if !account.isRecoveryChecked {
-            return .init(icon: "key", title: String(localized: "Recovery Key fehlt noch"), detail: String(localized: "Schreib die 24 Wörter auf, dann startet die Sicherung."), help: .checkWords)
+            return .init(icon: "key", title: String(localized: "Recovery Key fehlt noch"), detail: String(localized: "Schreib die 24 Wörter auf, dann startet die Sicherung."), help: .checkWords, needsAction: true)
         }
         let progress = engine.total > 0 ? Double(engine.saved) / Double(engine.total) : nil
         switch engine.status {
         case .off:
-            return .init(icon: "pause.circle", title: String(localized: "Sicherung ist aus"), detail: String(localized: "Neue Fotos bleiben nur auf diesem Gerät."), help: .turnOn)
+            return .init(icon: "pause.circle", title: String(localized: "Sicherung ist aus"), detail: String(localized: "Neue Fotos bleiben nur auf diesem Gerät."), help: .turnOn, needsAction: true)
         case .checking:
-            return .init(icon: "arrow.triangle.2.circlepath", title: String(localized: "Wird abgeglichen"), detail: String(localized: "Die App vergleicht deine Fotos mit der Sicherung."))
+            return .init(icon: "arrow.triangle.2.circlepath", title: String(localized: "Wird abgeglichen"), detail: String(localized: "Fotos und Sicherung werden verglichen."))
         case .running:
             let bytes = engine.openBytes > 0 ? Int64(clamping: engine.openBytes).formatted(.byteCount(style: .file)) : nil
-            let detail = bytes.map { String(localized: "\(left) Fotos fehlen noch. Gerade werden \($0) gesendet.") } ?? String(localized: "\(left) Fotos fehlen noch.")
-            return .init(icon: "arrow.up.circle", title: String(localized: "\(engine.saved) von \(engine.total) gesichert"), detail: detail, progress: progress)
+            let detail = bytes.map { String(localized: "Gerade werden \($0) gesendet.") } ?? String(localized: "\(left) Fotos fehlen noch.")
+            let problem = ContinuedBackup.shared.problem
+            // A few photos are done before anybody has left the app.
+            let canGoOn = ContinuedBackup.isAvailable && !ContinuedBackup.shared.isRunning && left >= 20
+            return .init(icon: "arrow.up.circle", title: String(localized: "\(engine.saved) von \(engine.total) gesichert"), detail: problem ?? (ContinuedBackup.shared.isRunning ? String(localized: "Geht auch nach dem Verlassen weiter.") : canGoOn ? "" : detail), progress: progress, help: canGoOn ? .goOn : nil, needsAction: problem != nil)
         case .paused(let pause):
             let reason = switch pause {
-            case .noConnection: String(localized: "Keine Verbindung zum Server. Es geht von selbst weiter.")
-            case .onlyWifi: String(localized: "Wartet auf WLAN. Mobilfunk kannst du unter „Sicherung“ erlauben.")
-            case .lowData: String(localized: "Der Datensparmodus ist an. Danach geht es weiter.")
-            case .lowPower: String(localized: "Der Stromsparmodus ist an. Danach geht es weiter.")
+            case .noConnection: String(localized: "Keine Verbindung. Geht von selbst weiter.")
+            case .onlyWifi: String(localized: "Wartet auf WLAN.")
+            case .lowData: String(localized: "Der Datensparmodus ist an.")
+            case .lowPower: String(localized: "Stromsparmodus ist an.")
             }
             return .init(icon: "pause.circle", title: left == 0 && engine.total > 0 ? String(localized: "Alles gesichert") : String(localized: "Pause, \(left) Fotos fehlen noch"), detail: reason, progress: left == 0 ? nil : progress, help: pause == .lowPower && left > 0 ? .runNow : nil)
         case .blocked(let obstacle):
             let reason = switch obstacle {
             case .storageFull: String(localized: "Dein Speicher auf dem Server ist voll. Leere den Papierkorb oder frage den Betreiber nach mehr Platz.")
             case .deviceFull: String(localized: "Auf diesem Gerät ist weniger als 1 GB frei. Zum Verschlüsseln braucht die App etwas Platz.")
-            case .busy(let until?): String(localized: "Der Server braucht eine Pause. Weiter geht es von selbst um \(until.formatted(date: .omitted, time: .shortened)).")
-            case .busy: String(localized: "Der Server braucht eine Pause. Es geht von selbst weiter.")
+            case .busy(let until?): String(localized: "Der Server braucht eine Pause bis \(until.formatted(date: .omitted, time: .shortened)).")
+            case .busy: String(localized: "Der Server braucht eine kurze Pause.")
             case .server: String(localized: "Der Server nimmt gerade nichts an. Mit deinen Fotos ist alles in Ordnung, die App versucht es weiter.")
             }
-            return .init(icon: "exclamationmark.circle", title: String(localized: "\(left) Fotos nicht gesichert"), detail: reason, progress: progress, help: obstacle.help(canFree: engine.saved > 0))
+            return .init(icon: "exclamationmark.circle", title: String(localized: "\(left) Fotos nicht gesichert"), detail: reason, progress: progress, help: obstacle.help(canFree: engine.saved > 0), needsAction: obstacle.help(canFree: true) != nil)
         case .done where left > 0 && engine.resumesAt != nil:
-            return .init(icon: "clock", title: String(localized: "\(left) Fotos warten"), detail: String(localized: "Der Server hat sie noch nicht angenommen. Der nächste Versuch ist um \((engine.resumesAt ?? .now).formatted(date: .omitted, time: .shortened))."), progress: progress, help: .tryAgain)
+            return .init(icon: "clock", title: String(localized: "\(left) Fotos warten"), detail: String(localized: "Nächster Versuch um \((engine.resumesAt ?? .now).formatted(date: .omitted, time: .shortened))."), progress: progress, help: .tryAgain)
         case .done where left > 0:
             let icloud = engine.failures.values.count { $0 == .notDownloaded }
             let detail = icloud > 0 ? String(localized: "\(icloud) Originale ließen sich nicht aus iCloud laden.") : String(localized: "Diese Dateien konnte die App nicht lesen oder der Server hat sie abgelehnt.")
-            return .init(icon: "exclamationmark.circle", title: String(localized: "\(left) Fotos nicht gesichert"), detail: detail, progress: progress, help: .tryAgain)
+            return .init(icon: "exclamationmark.circle", title: String(localized: "\(left) Fotos nicht gesichert"), detail: detail, progress: progress, help: .tryAgain, needsAction: true)
         case .done:
             let when = account.lastSync.map { String(localized: "Letzter Abgleich: \($0.formatted(.relative(presentation: .named)))") } ?? String(localized: "Noch kein Abgleich mit dem Server.")
             if account.syncProblem != nil {
-                return .init(icon: "exclamationmark.circle", title: String(localized: "Keine Verbindung zum Server"), detail: when, help: .tryAgain)
+                return .init(icon: "exclamationmark.circle", title: String(localized: "Keine Verbindung zum Server"), detail: account.lastSync.map { String(localized: "Zuletzt \($0.formatted(.relative(presentation: .named)))") } ?? "", help: .tryAgain)
             }
             let skipped = engine.leftOut.count
-            let detail = skipped > 0 ? when + "\n" + String(localized: "\(skipped) Fotos sind nur auf diesem Gerät, weil ihre Kopie gelöscht wurde.") : when
+            let detail = skipped > 0 ? String(localized: "\(skipped) Fotos nur auf diesem Gerät") : when
             return .init(icon: "checkmark.circle", title: engine.total == 0 ? String(localized: "Nichts zu sichern") : String(localized: "Alles gesichert"), detail: detail)
         }
     }
@@ -80,44 +85,58 @@ private extension BackupEngine.Obstacle {
 }
 
 struct BackupCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let open: (MenuView.Page) -> Void
     @Environment(Account.self) private var account
     @Environment(BackupEngine.self) private var engine
 
     var body: some View {
         let report = BackupReport.make(account, engine)
+        let isOneLine = !report.needsAction && !typeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Image(systemName: report.icon).font(.system(size: 18, weight: .medium)).accessibilityHidden(true)
+                Image(systemName: report.icon).font(.system(size: 18, weight: .medium)).frame(width: 24).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(report.title).font(.brand(17, .semibold)).monospacedDigit().accessibilityIdentifier("backup-status")
-                    Text(report.detail).font(.brand(15)).foregroundStyle(Theme.muted).monospacedDigit()
+                    Text(report.title).font(.brand(17, .semibold)).lineLimit(isOneLine ? 1 : nil).minimumScaleFactor(isOneLine ? 0.8 : 1).monospacedDigit().accessibilityIdentifier("backup-status")
+                    // In every calm state one line, so that the rows below stay where they are.
+                    HStack(spacing: 10) {
+                        if !report.detail.isEmpty || report.help == nil || !isOneLine {
+                            Text(report.detail).font(.brand(15)).foregroundStyle(Theme.muted).lineLimit(isOneLine ? 1 : nil).minimumScaleFactor(isOneLine ? 0.75 : 1).monospacedDigit()
+                        }
+                        if isOneLine, let help = report.help { button(help, isShort: true) }
+                    }
                 }
                 Spacer(minLength: 0)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("backup-card")
-            if let progress = report.progress { ProgressView(value: progress).tint(Theme.ink).accessibilityLabel("Gesichert") }
-            if let help = report.help { button(help) }
+            if !isOneLine, let help = report.help { button(help, isShort: false).padding(.leading, 36) }
         }
         .padding(16)
+        .overlay(alignment: .bottom) {
+            if let progress = report.progress { ProgressView(value: progress).tint(Theme.ink).padding(.horizontal, 16).padding(.bottom, 6).accessibilityLabel("Gesichert") }
+        }
         .background(Theme.pale, in: .rect(cornerRadius: 16))
+        .animation(reducesMotion ? nil : .snappy(duration: 0.3), value: report.needsAction)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("backup-card")
     }
 
-    private func button(_ help: BackupReport.Help) -> some View {
+    private func button(_ help: BackupReport.Help, isShort: Bool) -> some View {
         let (title, action): (LocalizedStringKey, () -> Void) = switch help {
         case .openAgain: ("Erneut versuchen", account.start)
-        case .tryAgain: ("Noch einmal versuchen", { engine.tryAgain(); account.syncSoon() })
+        case .tryAgain: (isShort ? "Erneut versuchen" : "Noch einmal versuchen", { engine.tryAgain(); account.syncSoon() })
         case .runNow: ("Trotzdem sichern", engine.runDespiteLowPower)
         case .signIn: ("Neu anmelden", { open(.setup) })
         case .checkWords: ("Wörter ansehen", { open(.resumeSetup) })
         case .turnOn: ("Einschalten", { open(.backup) })
         case .freeStorage: ("Speicherplatz freigeben", { open(.freeSpace) })
+        case .goOn: ("Beim Verlassen weiter sichern", ContinuedBackup.shared.start)
         }
-        return Button(action: action) { Text(title).font(.brand(16, .semibold)).underline().frame(minHeight: 44).contentShape(.rect) }
+        // The area to tap is larger than the line it stands in.
+        return Button(action: action) { Text(title).font(.brand(isShort ? 15 : 16, .semibold)).underline().lineLimit(isShort ? 1 : nil).padding(.vertical, 13).contentShape(.rect) }
             .buttonStyle(.plain)
-            .padding(.leading, 30)
-            .padding(.vertical, -6)
+            .padding(.vertical, isShort ? -13 : -6)
+            .fixedSize(horizontal: isShort, vertical: true)
             .accessibilityIdentifier("backup-help")
     }
 }
@@ -198,7 +217,7 @@ private struct MissingCard: View {
         ) {
             UnderlinedButton(title: "Sie kommen nicht zurück") { asks = true }
         }
-        .confirmationDialog("Den Verlust annehmen?", isPresented: $asks, titleVisibility: .visible) {
+        .alert("Den Verlust annehmen?", isPresented: $asks) {
             Button("Nicht mehr anzeigen", role: .destructive) { actions.run { try await account.forgetMissing() } }
             Button("Abbrechen", role: .cancel) {}
         } message: { Text("Die fehlenden Fotos verschwinden aus der App. Was noch auf diesem Gerät liegt, wird neu gesichert.") }
@@ -274,7 +293,7 @@ private struct RestoreAlbumButton: View {
         if let errorMessage { Text(errorMessage).font(.brand(15)).foregroundStyle(Theme.danger) }
         UnderlinedButton(title: isWorking ? "Bitte warten" : "Stand dieses Geräts wiederherstellen") { asks = true }
             .disabled(isWorking)
-            .confirmationDialog("Stand dieses Geräts wiederherstellen?", isPresented: $asks, titleVisibility: .visible) {
+            .alert("Stand dieses Geräts wiederherstellen?", isPresented: $asks) {
                 Button("Wiederherstellen") { restore() }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
@@ -382,6 +401,7 @@ struct BackupPage: View {
                 .accessibilityIdentifier("backup-on")
             BackupOptions()
             Hint("Was du hier abwählst, bleibt in der Sicherung, wenn es schon dort ist.").padding(16)
+            if engine.settings.isOn { BackgroundSection().padding(.bottom, 16) }
         }
     }
 }
@@ -400,6 +420,7 @@ struct FreeSpacePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Hint("Löscht Fotos von diesem Gerät, die vollständig in der Sicherung liegen. Hier siehst du sie weiter, geladen wird bei Bedarf.")
+            if !LockedAlbums.shared.photos.isEmpty { Hint("Fotos aus gesperrten Alben bleiben auf diesem Gerät.") }
             Picker("Alter", selection: $age) {
                 Text("Älter als 30 Tage").tag(Age.month)
                 Text("Älter als 1 Jahr").tag(Age.year)
@@ -470,6 +491,7 @@ struct LicensesPage: View {
     private nonisolated static func load() async -> [Entry] {
         let font = Bundle.main.url(forResource: "BricolageGrotesque-OFL", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
         let packages = Bundle.main.url(forResource: "licenses", withExtension: "json").flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
-        return font.map { [Entry(license: "OFL-1.1", packages: ["Bricolage Grotesque"], text: $0)] + packages } ?? packages
+        let models = packages.first { Meaning.isAvailable && $0.license == "Apache-2.0" }.map { Entry(license: "Apache-2.0", packages: ["SigLIP 2, © 2025 Google LLC, made smaller"], text: $0.text) }
+        return [font.map { Entry(license: "OFL-1.1", packages: ["Bricolage Grotesque"], text: $0) }, models].compactMap(\.self) + packages
     }
 }

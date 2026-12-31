@@ -93,19 +93,22 @@ Der Verfasser ist an einen Albumdatensatz gebunden, damit der Server Kommentare 
 2. Vor dem Verschlüsseln verdeckt der Client im Original jeden Teil, der einen Ort enthalten könnte. Die Dateilänge und alle Positionen bleiben gleich. Was der Eigentümer zum Zurückholen braucht, steht in `private.removed`.
 3. Es gilt eine Erlaubnisliste. Teile, die der Parser nicht kennt, werden verdeckt. Ist der Aufbau selbst unbekannt oder beschädigt, bleibt die Datei unverändert und bekommt kein `location_removed`.
 
-Zwei grobe Hinweise bleiben für alle sichtbar, die das Foto bekommen: `tz_offset_min` nennt die Zeitzone der Aufnahme, und an der Länge von `private` lässt sich ablesen, ob ein Ort hinterlegt ist und wie lang sein Name etwa ist.
+Zwei grobe Hinweise bleiben für alle sichtbar, die das Foto bekommen: `tz_offset_min` nennt die Zeitzone der Aufnahme, und die Länge von `private` nennt dessen ungefähre Größe. Der Text von `private` wird immer mit Leerzeichen auf ein Vielfaches von 1024 Byte aufgefüllt. Ein Ort oder eine kleine Bearbeitung fällt deshalb meist nicht auf, eine umfangreiche Bearbeitung schon. Pakete aus älteren Versionen sind ohne Bearbeitung nicht aufgefüllt. Sie bleiben lesbar und werden beim nächsten Ändern aufgefüllt.
 
 ```json
 {
   "v": 1,
   "location": {"lat": 48.1, "lon": 11.5, "alt": 520.0, "place": "München"},
   "content_id": "…",
-  "removed": "… (base64url, siehe unten)"
+  "removed": "… (base64url, siehe unten)",
+  "edit": {"data": "…", "original": "<datei_id>"}
 }
 ```
 
 - **`location_removed: true`** in den Dateimetadaten heißt: geprüft, und der Ort ist entfernt. Fehlt es, gilt die Datei als unsicher. Sie liegt dann nur in der Bibliothek des Eigentümers. Kein Album mit Mitgliedern, Links oder Fernsehern bekommt ihren Schlüssel. Beim Teilen meldet der Client sie einzeln.
 - **Neue Prüfung alter Dateien:** Versteht eine neuere Version mehr Dateien, sieht sich das Gerät eigene Dateien ohne `location_removed` noch einmal an, höchstens 200 am Ende eines Upload-Laufs und jede nur einmal je Version (Tabelle `location_checks`). Es liest dafür Original und alle kleineren Fassungen vom Server. Welche es gibt, sagen die verschlüsselten Metadaten. Nennt der Server andere, bleibt die Datei privat. Ist in keiner etwas zu entfernen, setzt es `location_removed`, ohne etwas neu hochzuladen. Muss etwas heraus, bleibt die Datei privat: Dafür bräuchte sie ein neues Original mit neuem Dateischlüssel, denn der Server könnte das alte Original behalten haben, und mit dem bisherigen Schlüssel ließe es sich öffnen.
+- **`edit`** (optional) steht bei bearbeiteten Fotos, damit sich die Bearbeitung später wieder öffnen lässt. Es steht in `private`, weil es verrät, was wo verdeckt wurde. `data` ist ein Text im eigenen Format der App mit eigener Versionsangabe, höchstens 16 KiB in UTF-8. Zu viel wird abgelehnt, nicht gekürzt. Vor dem Schreiben prüft der Client, dass danach auch der längste Name, die längste Bildunterschrift und der längste Ortsname noch passen. `original` ist die ID der unveränderten Datei. Sie fehlt, wenn das Original endgültig gelöscht ist. Das Gerät leert den Verweis gleich nach dem Löschen, sonst am Ende eines Upload-Laufs, aber nur, wenn es von der Löschung weiß. Ein nur unbekanntes Original kann noch unterwegs sein, die App bekommt solange keine ID. Fehlende oder beschädigte Angaben machen das Foto nicht unlesbar.
+- Felder in `private`, die eine Version nicht kennt, behält sie beim Speichern. `v` bleibt deshalb 1.
 - `content_id` wird über das unveränderte Original gebildet. Sie steht auch in `private`, weil der Eigentümer nur dort sicher sein kann, dass der Server sie nicht ausgetauscht hat. Beim Export wird das zurückgeholte Original damit verglichen. Weicht es ab, gibt es einen Fehler und keine Datei. Schon vor dem Hochladen prüft der Client Block für Block, dass sich das Original zurückholen lässt. Ohne `content_id` in `private` bietet er nie an, die Datei auf dem Gerät zu löschen.
 - Vorschau, Bildschirmgröße und kleines Video entstehen in der App. Der Client prüft auch sie und setzt darin Verdecktes auf null. Versteht er sie nicht, lehnt er sie ab.
 - Gäste behalten ihr Original selbst. In ihrer Datei wird deshalb genullt. Unsichere Dateien lehnt der Browser ab. Der Eigentümer prüft jede Gast-Datei beim Annehmen noch einmal. Bleibt etwas zu entfernen, kommt sie nur in seine Bibliothek und nicht ins Album.
@@ -215,9 +218,10 @@ Jeder hat `v` und `kind`. Für alles, was es pro Ziel nur einmal gibt, ist die I
 | `favorite` | Ziel Datei-ID | `{file_id, on: {value: bool, at}}` |
 | `archive` | Ziel Datei-ID | wie `favorite` |
 | `stack` | zufällig | `{members: {"<datei_id>": {value: bool, at}}, best: {value: "<datei_id>", at}, dissolved: {value: bool, at}, source: "similar"|"burst"|"manual"}` |
-| `person` | zufällig | `{name: {value, at}, state: {value: "visible"|"ignored", at}, cover: {value: {file_id, face_id}, at}, merged_into: {value: "<datensatz_id>"|null, at}}` |
+| `person` | zufällig, bei automatischen Gruppen Ziel `Datei-ID, Gesichts-ID` unter `face_group` | `{generation, name: {value, at}, state: {value: "visible"|"ignored", at}, cover: {value: {file_id, face_id}, at}, merged_into: {value: "<datensatz_id>"|null, at}, rejected: {"<personen_id>": {value: bool, at}}}` |
 | `faces` | Ziel Datei-ID | siehe unten |
-| `auto_share` | Ziel Personen-ID | `{person_id, album_id: {value, at}, enabled: {value: bool, at}, withdrawn: {"<datei_id>": {value: bool, at}}}` |
+| `face_data` | Ziel `"face_data"` | `{generation}` |
+| `auto_share` | Ziel Personen-ID | `{generation, person_id, album_id: {value, at}, enabled: {value: bool, at}, withdrawn: {"<datei_id>": {value: bool, at}}}` |
 | `contact` | Ziel Konto-ID | `{account_id, pin: {value: {identity, email, accepted, verified}, at}}` |
 | `album_state` | Ziel Album-ID | `{album_id, seen: {value: {epoch, version, digest, owner}, at}, keys: {"<epoch>": "…"}}`, `at` ist hier `version`, bei fremden Alben `epoch`. `keys` nur bei fremden Alben |
 | `link` | Ziel Link-ID | `{link_id, album_id, revoked, revoked_at, done}` |
@@ -229,7 +233,7 @@ Gesichter einer Datei:
 ```json
 {
   "v": 1, "kind": "faces", "file_id": "…",
-  "model": "name-und-version", "scanned_at": 1767000000000,
+  "model": "name-und-version", "scanned_at": 1767000000000, "generation": 0,
   "faces": {
     "<gesicht_id>": {
       "box": [0.1, 0.2, 0.3, 0.4],
@@ -237,6 +241,7 @@ Gesichter einer Datei:
       "embedding": "… (float32, Little Endian)",
       "person": {"value": "<personen_id>"|null, "at": 0},
       "by_user": {"value": true, "at": 0},
+      "cleared": {"value": true, "at": 0},
       "rejected": {"<personen_id>": {"value": true, "at": 0}},
       "bad": {"value": false, "at": 0}
     }
@@ -246,7 +251,20 @@ Gesichter einer Datei:
 
 `box` ist x, y, Breite, Höhe als Anteil des Bilds. `gesicht_id` sind die ersten 8 Byte von `SHA256(model || 0x00 || "x,y,b,h")` in Hex, die vier Zahlen in ganzen Tausendsteln. So finden zwei Geräte dieselbe ID.
 
-Zusammenführen: Jedes `{value, at}` für sich. Karten (`members`, `rejected`, `withdrawn`, `values`) sind die Vereinigung ihrer Einträge. Ausnahme `person` in `faces`: Eine Zuordnung mit `by_user` schlägt immer eine automatische, `person` und `by_user` wechseln gemeinsam. Bei verschiedenen Modellen gewinnt der Datensatz mit dem größeren `scanned_at` ganz, seine Gesichter übernehmen Zuordnungen von Gesichtern, deren Kästen sich zu mehr als der Hälfte überdecken. Andere Felder: größerer Wert nach der Regel für Gleichstand.
+Eine Gruppe ähnlicher Gesichter ist eine Person ohne Namen. Benennen ändert nur diesen einen Datensatz. `rejected` steht am Gesicht für „ist nicht Anna“ und an der Gruppe für einen abgelehnten Vorschlag. Lehnen alle Gesichter einer Gruppe dieselbe Person ab, gilt das auch für die Gruppe. Lässt jemand Gesichter aus, bekommt jedes eine eigene Gruppe. Die Automatik darf sie danach jederzeit neu zuordnen, nur nie zu einer abgelehnten Person. Andere Gesichter verlassen eine Gruppe nur gemeinsam. `bad` heißt nur, dass das Gesicht nicht zum Vergleichen taugt, das Foto bleibt bei der Person. `embedding` fehlt, wenn ein Foto sehr viele Gesichter hat (die kleinsten zuerst) oder wenn das Gesicht vom aktuellen Modell nicht mehr gefunden wurde.
+
+Zusammenführen: Jedes `{value, at}` für sich. Karten (`members`, `rejected`, `withdrawn`, `values`) sind die Vereinigung ihrer Einträge. Andere Felder: größerer Wert nach der Regel für Gleichstand. Für `faces` gilt zusätzlich:
+
+- Der Datensatz mit dem größeren `scanned_at` bestimmt, welche Gesichter es gibt, samt Kasten, `score` und `embedding`.
+- Entscheidungen (`person`, `by_user`, `rejected`, `bad`, `cleared`) gehen auf das Gesicht mit derselben ID über, sonst auf das am selben Ort, jedes höchstens einmal. Derselbe Ort heißt: Die Kästen überdecken sich zu mehr als der Hälfte, oder zu mehr als einem Viertel und jeder enthält die Mitte des anderen. Das gilt auch zwischen zwei Modellen.
+- Automatische Zuordnungen eines anderen Modells zählen nicht, wenn der neueste Durchlauf für das Gesicht schon einen Eintrag `person` hat. Ein Durchlauf mit einem neuen Modell löst automatische Zuordnungen zu Gruppen, über die noch niemand entschieden hat oder deren Name wieder gelöscht wurde.
+- Ein Gesicht, das der neue Durchlauf nicht findet, bleibt ohne `embedding` erhalten, wenn ein Mensch es zugeordnet hat.
+- `person` und `by_user` wechseln gemeinsam. Eine Zuordnung mit `by_user` schlägt jede automatische, sonst gilt die spätere.
+- Nimmt ein Mensch ein Gesicht heraus, steht das in `cleared`. Eine Zuordnung zählt nicht, wenn `cleared` gleich alt oder jünger ist, oder wenn die Person in `rejected` steht. Nur eine spätere Zuordnung mit `by_user` hebt die Ablehnung wieder auf.
+
+`generation` zählt, wie oft alle Gesichtsdaten gelöscht wurden, fehlend heißt 0. Löschen erhöht die Zahl in `face_data`. Jedes Gerät löscht danach alle `faces`, `person` und `auto_share` mit kleinerer Zahl, auch eigene noch nicht gesendete Änderungen und alles, was später noch ankommt, und schaltet die Gesichtersuche bei sich aus. Beim Zusammenführen gewinnt die größere Zahl ganz.
+
+Wird eine Datei endgültig gelöscht oder ist eine fremde nicht mehr geteilt, löscht jedes Gerät auch ihren `faces`-Datensatz, sobald es alle Änderungen des Servers kennt.
 
 Ein gelöschter Datensatz gewinnt gegen eine Änderung nur, wenn keine lokale Änderung offen ist. Favoriten und Archiv werden nicht gelöscht, sondern auf `false` gesetzt.
 

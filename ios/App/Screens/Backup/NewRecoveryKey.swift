@@ -39,7 +39,7 @@ struct NewRecoveryKeyPage: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .holdsSidebar([.words, .quiz, .turnOn].contains(step))
+        .holdsPanel([.words, .quiz, .turnOn].contains(step))
         .task { contact = try? await account.openSession()?.account().trustedContact }
         .onDisappear { if step == .turnOn { account.checkRecoveryKey() } }
     }

@@ -15,6 +15,7 @@ nonisolated enum PhotoAnalyzer {
         var motifs: [String] = []
         /// How pleasing the picture is, to choose the one that stands for similar ones.
         var score: Float?
+        var blur: Float = -1
         /// Equal for equal pictures, close for similar ones.
         var hash: UInt64
         fileprivate var print: VNFeaturePrintObservation?
@@ -23,6 +24,7 @@ nonisolated enum PhotoAnalyzer {
     static func look(at image: CGImage) throws -> Look {
         guard let hash = differenceHash(image) else { throw CocoaError(.fileReadCorruptFile) }
         var look = Look(hash: hash)
+        look.blur = Sharpness.blur(of: image) ?? -1
         guard seesMotifs else { return look }
         let motifs = VNClassifyImageRequest(), print = VNGenerateImageFeaturePrintRequest(), score = VNCalculateImageAestheticsScoresRequest()
         try VNImageRequestHandler(cgImage: image).perform([motifs, print, score])

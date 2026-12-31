@@ -123,6 +123,7 @@ fn upload_request(file: &Value, album: &str, directory: &Path) -> Outcome<Upload
         album_ids: vec![album.to_owned()],
         file_id: file["file_id"].as_str().map(str::to_owned),
         caption: None,
+        saved_edit: None,
         live_partner_id: file["live_partner_id"].as_str().map(str::to_owned),
         local_id: None,
     })

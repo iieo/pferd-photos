@@ -11,15 +11,17 @@ nonisolated enum BackupMedia {
     private static let thumbnailPixels: CGFloat = 512
     private static let limit = Limit(6)
 
-    static func image(for photo: BackupPhoto, pixels: CGFloat) async -> UIImage? {
+    static func image(for photo: BackupPhoto, pixels: CGFloat) async -> UIImage? { await image(ofFile: photo.fileID, pixels: pixels) }
+
+    static func image(ofFile id: String, pixels: CGFloat) async -> UIImage? {
         guard let session = await Account.shared.openSession() else { return nil }
         let kind: MediaKind = pixels <= thumbnailPixels ? .thumbnail : .preview
         await limit.enter()
         defer { Task { await limit.leave() } }
         guard !Task.isCancelled else { return nil }
-        if let data = try? await session.picture(fileId: photo.fileID, kind: kind), let image = await decode(data, pixels: pixels) { return image }
+        if let data = try? await session.picture(fileId: id, kind: kind), let image = await decode(data, pixels: pixels) { return image }
         // Other apps may have saved a photo without a preview.
-        guard kind == .preview, !Task.isCancelled, let data = try? await session.picture(fileId: photo.fileID, kind: .thumbnail) else { return nil }
+        guard kind == .preview, !Task.isCancelled, let data = try? await session.picture(fileId: id, kind: .thumbnail) else { return nil }
         return await decode(data, pixels: pixels)
     }
 

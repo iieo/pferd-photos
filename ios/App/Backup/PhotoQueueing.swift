@@ -16,6 +16,7 @@ nonisolated enum PhotoQueueing {
         guard let asset = PhotoSource.items(ids: [id]).fetch().firstObject else { throw AssetExport.Failure.gone }
         let signature = await AssetExport.signature(of: asset)
         let resources = AssetExport.resources(of: asset)
+        if AssetExport.lacksEdit(asset, resources.map(\.resource)) { throw AssetExport.Failure.notDownloaded }
         guard resources.first?.part == nil, !resources.isEmpty else { throw AssetExport.Failure.unreadable }
 
         // Everything first, so that no half of a Live Photo is sent alone.
@@ -50,6 +51,8 @@ nonisolated enum PhotoQueueing {
             }
             if let before = known[id], !stills.contains(before) { stills.append(before) }
             try await arrange(stills, in: session)
+            await EditSwaps.note(stills[0], instead: Array(stills.dropFirst()))
+            if let index = pieces.firstIndex(where: { $0.part == .original }), stills[index] != stills[0] { try await keepEdit(of: asset, on: stills[0], original: stills[index], session) }
             return (BackupLedger.Entry(id: id, signature: signature, modified: asset.modificationDate, names: names), isLeftOut)
         } catch {
             // Files that were already queued are found again by their content.
@@ -58,6 +61,16 @@ nonisolated enum PhotoQueueing {
                 for file in exported { try? FileManager.default.removeItem(at: file.url) }
             }
             throw AssetExport.failure(error)
+        }
+    }
+
+    /// With it the sliders can be opened again when the photo is only in the backup.
+    private static func keepEdit(of asset: PHAsset, on file: String, original: String, _ session: PhotoSession) async throws {
+        guard let text = try? await EditSource.recipe(of: asset)?.kept() else { return }
+        do {
+            try await session.setSavedEdit(fileId: file, edit: SavedEdit(data: text, originalFileId: original))
+        } catch ClientError.InvalidInput {
+            // A drawing can be too large. The photo itself is complete without it.
         }
     }
 

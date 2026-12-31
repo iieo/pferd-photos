@@ -7,7 +7,7 @@ import UIKit
 /// Keeps the backup complete: finds unsaved photos, hands them to the upload queue and says honestly how far it is.
 @Observable
 final class BackupEngine {
-    enum Pause: Equatable { case noConnection, onlyWifi, lowData, lowPower }
+    nonisolated enum Pause: Equatable, Sendable { case noConnection, onlyWifi, lowData, lowPower }
     enum Obstacle: Equatable {
         case storageFull, deviceFull, server
         /// The server wants a pause.
@@ -55,9 +55,13 @@ final class BackupEngine {
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var matching: Task<Void, Never>?
 
-    /// Copies of originals on this device that wait to be sent.
-    private static let maximumWaitingBytes: UInt64 = 400 << 20
-    private static let maximumWaitingFiles = 40
+    /// Runs for the system must not put the backup to sleep while the person uses the app.
+    @ObservationIgnored private var isInFront = false
+    @ObservationIgnored private var isBusyInBackground = false
+    @ObservationIgnored private var stopsInBackground = false
+    /// The person has asked to go on after leaving the app, see `ContinuedBackup`.
+    @ObservationIgnored var isContinued = false
+
     private static let neededFreeBytes: Int64 = 1 << 30
 
     init() {
@@ -318,7 +322,8 @@ final class BackupEngine {
                 guard BackupFiles.freeBytes > Self.neededFreeBytes else { throw AssetExport.Failure.deviceFull }
                 return
             }
-            if waiting.count < Self.maximumWaitingFiles, bytes < Self.maximumWaitingBytes, BackupFiles.freeBytes > Self.neededFreeBytes { return }
+            let room = BackgroundPlan.room(free: BackupFiles.freeBytes)
+            if waiting.count < room.files, bytes < room.bytes, BackupFiles.freeBytes > Self.neededFreeBytes { return }
             if !sender.isRunning, let time = try await session.uploadsResumeAt(), Date(milliseconds: time) > .now { throw ServerWantsPause() }
             sender.start()
             try await Task.sleep(for: .milliseconds(500))
@@ -331,7 +336,8 @@ final class BackupEngine {
         let waiting = try await session.uploads().filter { !$0.waitsForAlbum }
         let bytes = waiting.reduce(0) { $0 + $1.totalBytes - $1.sentBytes }
         if !waiting.isEmpty, status == .done { wake() }
-        return BackupFiles.freeBytes > Self.neededFreeBytes && (waiting.isEmpty || waiting.count < Self.maximumWaitingFiles && bytes < Self.maximumWaitingBytes)
+        let room = BackgroundPlan.room(free: BackupFiles.freeBytes)
+        return BackupFiles.freeBytes > Self.neededFreeBytes && (waiting.isEmpty || waiting.count < room.files && bytes < room.bytes)
     }
 
     private func updateProgress(_ session: PhotoSession) async {
@@ -476,48 +482,107 @@ final class BackupEngine {
     // MARK: Background
 
     func appBecameActive() async {
+        isInFront = true
         await BackgroundUploads.shared.cancelAll()
         try? await session?.recallBackgroundParts()
+        guard isInFront else { return }
         isAwake = true
         wake()
     }
 
-    /// Stops the own work and hands encrypted parts to the system, which continues without the app.
-    func appWentToBackground() async {
-        isAwake = false
-        needsRun = false
-        stop()
-        await task?.value
-        await handOver()
-    }
-
-    private func handOver() async {
-        guard let session, settings.isOn, pause == nil || pause == .lowPower && ignoresLowPower else { return }
-        guard let parts = try? await session.takeBackgroundParts(maxBytes: 256 << 20) else { return }
-        BackgroundUploads.shared.send(parts, usesCellular: settings.usesCellular)
-    }
-
-    /// The system gives some minutes, usually at night. Returns when nothing is left or time is up.
-    func runInBackground() async {
-        isAwake = true
-        wake()
-        while let task { await task.value }
-        isAwake = false
-        await handOver()
-    }
-
-    /// The system has sent its parts and woke the app for a moment.
-    func finishParts() async {
-        guard let session, !isAwake else { return }
-        let deadline = Task {
-            try? await Task.sleep(for: .seconds(20))
-            session.stopUploads()
+    /// Sends what is left when it is little. Otherwise stops the own work and hands encrypted parts to the system,
+    /// which continues without the app.
+    func appWentToBackground(seconds: Int = 25) async {
+        isInFront = false
+        guard !isContinued else { return }
+        let end = ContinuousClock.now + .seconds(seconds)
+        while task != nil, status != .done, !isInFront, .now < end - .seconds(14) {
+            let queue = await queueProgress()
+            guard queue.total < queue.sent + BackgroundPlan.quickBytes else { break }
+            await Self.rest(.milliseconds(300))
         }
-        _ = try? await session.runUploads(listener: nil)
-        deadline.cancel()
-        try? await settle(session)
-        await handOver()
+        guard !isInFront, !isContinued else { return }
+        await handOver(until: end)
     }
+
+    func queueProgress() async -> (sent: UInt64, total: UInt64) {
+        let waiting = (try? await session?.uploads()) ?? []
+        return waiting.filter { !$0.waitsForAlbum }.reduce((0, 0)) { ($0.0 + $1.sentBytes, $0.1 + $1.totalBytes) }
+    }
+
+    private func handOver(until end: ContinuousClock.Instant) async {
+        (isAwake, needsRun) = (false, false)
+        stop()
+        while task != nil, !isInFront, .now < end - .seconds(2) { await Self.rest(.milliseconds(50)) }
+        guard let session, settings.isOn, pause == nil else { return }
+        var last = Duration.zero
+        for bytes in BackgroundPlan.steps {
+            let start = ContinuousClock.now
+            guard !isInFront, BackgroundPlan.hasTime(forNext: last, left: start.duration(to: end)) else { return }
+            guard let parts = try? await session.takeBackgroundParts(maxBytes: bytes), !parts.isEmpty else { return }
+            // The app takes back what the system has, and these came too late for that.
+            guard !isInFront else { return (try? await session.recallBackgroundParts()) ?? () }
+            BackgroundUploads.shared.send(parts, usesCellular: settings.usesCellular)
+            // Less than was asked for: nothing else waits. No part is larger than 16 MB.
+            if parts.reduce(0, { $0 + $1.size }) + (16 << 20) < bytes { return }
+            last = start.duration(to: .now)
+        }
+    }
+
+    /// The system or a shortcut lets the app work for a moment. Finds new photos, sends what the time allows, and
+    /// leaves the rest to the system. Returns how many photos the server has confirmed.
+    @discardableResult
+    func saveInBackground(until end: ContinuousClock.Instant? = nil, progress report: @MainActor (Double) -> Void = { _ in }) async -> Int {
+        guard let session, settings.isOn else { return 0 }
+        if isBusyInBackground {
+            while isBusyInBackground, end.map({ .now < $0 }) ?? true { await Self.rest(.milliseconds(200)) }
+            return 0
+        }
+        (isBusyInBackground, stopsInBackground) = (true, false)
+        defer { isBusyInBackground = false }
+        // Right after a start in the background nothing is known about the connection yet.
+        for _ in 0..<20 where path == nil { await Self.rest(.milliseconds(100)) }
+        let isAlone = !isInFront && !isContinued
+        // Parts that were made ready when the time ran out never reached the system.
+        if isAlone, await !BackgroundUploads.shared.isSending, !isInFront { try? await session.recallBackgroundParts() }
+        let before = await savedCount(session)
+        if isAlone { isAwake = true }
+        wake()
+        // The rest of the time is for making parts ready.
+        let stopsAt = end.map { $0 - .seconds(9) }
+        var atStart: Int?
+        while task != nil, !stopsInBackground, !(isAlone && isInFront), stopsAt.map({ .now < $0 }) ?? true {
+            if status == .running {
+                atStart = max(atStart ?? 0, unsaved.count)
+                let queue = await queueProgress()
+                report(BackgroundPlan.progress(atStart: atStart ?? 0, left: unsaved.count, queueSent: queue.sent, queueTotal: queue.total))
+            }
+            await Self.rest(.milliseconds(300))
+        }
+        let isStillAlone = isAlone && !isInFront && !isContinued
+        if isStillAlone { await handOver(until: end ?? .now + .seconds(stopsInBackground ? 4 : 20)) }
+        guard let before, let after = await savedCount(session) else { return 0 }
+        let count = max(0, after - before)
+        if isStillAlone { BackgroundNote.add(count) }
+        return count
+    }
+
+    /// Time is up. What was sent so far is kept.
+    func stopInBackground() {
+        stopsInBackground = true
+        guard !isInFront, !isContinued else { return }
+        (isAwake, needsRun) = (false, false)
+        stop()
+    }
+
+    private func savedCount(_ session: PhotoSession) async -> Int? {
+        guard let names = try? await BackupNames.load(session) else { return nil }
+        // With all their files, a Live Photo without its film is not saved.
+        return ledger.entries.values.count { !$0.isTrashed && names.hasAll($0.names) }
+    }
+
+    /// Waits the whole time also in a cancelled task, otherwise a loop would keep the processor busy.
+    private static func rest(_ time: Duration) async { await Task.detached { try? await Task.sleep(for: time) }.value }
 }
 
 /// Runs the upload queue next to the work that fills it.

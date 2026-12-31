@@ -8,19 +8,24 @@ use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
+    pin::pin,
     sync::{
         Arc,
         atomic::{AtomicU32, AtomicU64, Ordering},
     },
 };
 
-use futures_util::{StreamExt, TryStreamExt, stream};
+use futures_util::{
+    StreamExt, TryStreamExt,
+    future::{Either, select},
+    stream,
+};
 use photo_core::{
     App, ChunkSize, HEADER_LEN, Key, StreamWriter, TAG_LEN,
     location::{self, Edits},
 };
 use reqwest::Method;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -34,6 +39,7 @@ use crate::{
     model::{self, Document, Private},
     paths::Base,
     retry::Repeat,
+    saved_edit::{self, Edit},
     session::seal_entry,
     types::{
         AlbumRole, BackgroundPart, Camera, FileKind, Header, Location, MediaKind, Progress, Queued,
@@ -75,6 +81,8 @@ struct Saved {
     more_local_ids: Vec<String>,
     #[serde(default)]
     caption: Option<String>,
+    #[serde(default)]
+    edit: Option<Edit>,
 }
 
 #[derive(Clone)]
@@ -359,6 +367,7 @@ impl Saved {
                 .map(|text| model::check_text("caption", text, 4000))
                 .transpose()?
                 .filter(|text| !text.is_empty()),
+            edit: None,
         })
     }
 
@@ -415,6 +424,9 @@ impl Saved {
         private.set("content_id", to_base64(content_id));
         Private::write(&mut private, location.as_ref());
         private.set_or_remove("removed", self.removed.clone());
+        if self.edit.is_some() {
+            Edit::write(&mut private, self.edit.as_ref());
+        }
         private
     }
 }
@@ -452,6 +464,8 @@ impl Session {
             Some(id) => Id::parse(id)?,
             None => Id::random()?,
         };
+        let edit = request.saved_edit.as_ref();
+        let edit = edit.map(|edit| Edit::check(file_id, edit)).transpose()?;
         let path = PathBuf::from(&request.path);
         let content_key = self.keys.content.clone();
         let mut original = {
@@ -480,6 +494,11 @@ impl Session {
             saved.is_location_removed = false;
             original.edits = Edits::default();
             self.seal_document(file_id, &file_key, &saved, &content_id, &[])?;
+        }
+        if edit.is_some() {
+            // Only now: a large edit must not decide what can be shared.
+            saved.edit = edit;
+            self.check_queued_edit(file_id, &file_key, &saved, &content_id)?;
         }
 
         let mut blobs = vec![new_blob(
@@ -752,7 +771,7 @@ impl Session {
         }
     }
 
-    /// Ends a running `run_uploads` after the parts that are on their way.
+    /// Ends a running `run_uploads` at once. Parts on their way are broken off and sent again later.
     pub fn stop_uploads(&self) {
         self.stop.set(true);
     }
@@ -820,6 +839,7 @@ impl Session {
         }
         if !self.stop.is_set() && self.check_pause().is_ok() {
             // Nobody waits for this. The next run continues.
+            let _ = self.tidy_edits().await;
             let _ = self.check_locations_again().await;
         }
         self.db.read(|c| {
@@ -1195,8 +1215,12 @@ impl Session {
             .header("X-Content-SHA256", hash)
             .header("Content-Type", "application/octet-stream")
             .body(part);
-        self.http.checked(request).await?;
-        Ok(Some(size))
+        // A phone gives only seconds after the app was left, less than some parts need. What
+        // arrived of this one does not count, so the next run sends it again.
+        match select(pin!(self.http.checked(request)), pin!(self.stop.stopped())).await {
+            Either::Left((answer, _)) => answer.map(|_| Some(size)),
+            Either::Right(_) => Ok(None),
+        }
     }
 
     async fn finish_albums(&self, item: &Item) -> Result<Outcome> {
@@ -1417,11 +1441,41 @@ impl Session {
         let private = saved.private(content_id);
         document.set("private", self.seal_private(id, &private)?);
         let sealed = seal_file_meta(id, key, &document)?;
-        // Room for a caption and a small video later.
-        if sealed.0.len() > 40 * 1024 {
+        // Room for a caption and a small video later. With an edit `check_room` has seen to it.
+        if saved.edit.is_none() && sealed.0.len() > 42 * 1024 {
             return Err(ClientError::input("size"));
         }
         Ok(sealed)
+    }
+
+    fn check_queued_edit(&self, id: Id, key: &Key, saved: &Saved, content: &[u8]) -> Result<()> {
+        let mut document = saved.document();
+        let private = saved.private(content);
+        document.set("private", self.seal_private(id, &private)?);
+        self.check_room(id, key, &document)
+    }
+
+    /// Changes what is sent with an upload, if this file is one.
+    pub(crate) fn set_queued_edit(
+        &self,
+        t: &Transaction<'_>,
+        id: Id,
+        edit: Option<&Edit>,
+    ) -> Result<bool> {
+        let Some(mut item) = load_item(t, id)?.filter(|item| item.mode == "new") else {
+            return Ok(false);
+        };
+        item.saved.edit = edit.cloned();
+        if let (Some(_), Some(key), Some(content)) = (edit, &item.file_key, &item.content_id) {
+            self.check_queued_edit(id, key, &item.saved, content)?;
+        }
+        let request =
+            serde_json::to_string(&item.saved).map_err(|_| ClientError::input("request"))?;
+        t.execute(
+            "UPDATE uploads SET request = ? WHERE file_id = ?",
+            params![request, id],
+        )?;
+        Ok(true)
     }
 
     /// Albums of the request that still accept photos, and those that are on hold. The photo
@@ -1563,6 +1617,10 @@ impl Session {
             // Asked for by a duplicate while the request was running.
             let current = load_item(t, id)?;
             let current = current.as_ref().map_or(&item.saved, |item| &item.saved);
+            // Changed while the request was running, or while its answer was lost.
+            if self.stored_edit(t, id)? != current.edit {
+                saved_edit::note_late(t, id, current.edit.as_ref())?;
+            }
             for local_id in item.local_id.iter().chain(&current.more_local_ids) {
                 remember_local(t, local_id, id)?;
             }
@@ -1585,6 +1643,7 @@ impl Session {
                 .collect();
             let saved = Saved {
                 album_ids: late,
+                edit: None,
                 ..current.clone()
             };
             if rest > 0 {
@@ -1622,9 +1681,17 @@ impl Session {
     fn switch_to_existing(&self, item: &Item, existing: Id) -> Result<()> {
         let sources = self.db.write(|t| {
             let sources = own_sources(t, item.file_id, &self.base)?;
+            let edit = load_item(t, item.file_id)?.and_then(|item| item.saved.edit);
             t.execute("DELETE FROM uploads WHERE file_id = ?", [item.file_id])?;
             for local_id in item.local_id.iter().chain(&item.saved.more_local_ids) {
                 remember_local(t, local_id, existing)?;
+            }
+            if edit
+                .as_ref()
+                .is_some_and(|edit| edit.original != Some(existing))
+                && self.stored_edit(t, existing)?.is_none()
+            {
+                saved_edit::note_late(t, existing, edit.as_ref())?;
             }
             let is_queued = join_queue(t, existing, &item.saved.album_ids, None)?;
             if !item.saved.album_ids.is_empty() && !is_queued {
@@ -1862,6 +1929,7 @@ impl Saved {
             removed: None,
             more_local_ids: Vec::new(),
             caption: None,
+            edit: None,
         }
     }
 }

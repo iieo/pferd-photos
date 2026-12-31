@@ -361,7 +361,7 @@ nonisolated struct ImportWorker: Sendable {
     }
 
     /// The same original, taken at the same second.
-    private static func existing(_ url: URL, _ kind: ImportKind, _ dates: [Date]) async throws -> PHAsset? {
+    static func existing(_ url: URL, _ kind: ImportKind, _ dates: [Date]) async throws -> PHAsset? {
         let options = PHFetchOptions()
         options.predicate = NSCompoundPredicate(orPredicateWithSubpredicates: dates.map { NSPredicate(format: "creationDate >= %@ AND creationDate <= %@", $0.addingTimeInterval(-1) as NSDate, $0.addingTimeInterval(1) as NSDate) })
         guard !dates.isEmpty else { return nil }
@@ -372,7 +372,7 @@ nonisolated struct ImportWorker: Sendable {
         return nil
     }
 
-    private static func checksum(_ url: URL) throws -> String {
+    static func checksum(_ url: URL) throws -> String {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
         let hasher = StreamHasher()

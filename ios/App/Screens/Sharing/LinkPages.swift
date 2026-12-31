@@ -134,7 +134,7 @@ struct LinkPage: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .confirmationDialog("Link beenden?", isPresented: $asksToEnd, titleVisibility: .visible) {
+        .alert("Link beenden?", isPresented: $asksToEnd) {
             Button("Beenden", role: .destructive, action: end)
             Button("Abbrechen", role: .cancel) {}
         } message: { Text("Er lässt sich dann nicht mehr öffnen. Fotos, die schon jemand gesichert hat, bleiben dort.") }

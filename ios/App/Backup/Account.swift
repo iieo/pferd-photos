@@ -245,7 +245,10 @@ final class Account {
         (names, unsentAlbums, news) = ([:], [], SyncNews())
         missing = (0, 0)
         AutoSharing.shared.forget()
+        FaceIndex.shared.forget()
         TelevisionStore.shared.forget()
+        Notices.shared.forget()
+        ShareIntake.shared.forgetAccount()
         library?.use(nil)
     }
 
@@ -382,6 +385,7 @@ final class Account {
             // Neither is part of the changes the server reports.
             if Date.now.timeIntervalSince(lastQuestion) > 300 { await askServer() }
             await AutoSharing.shared.run()
+            _ = await EditSwaps.run(session)
             await engine.matchFavorites()
             engine.wake()
         } catch ClientError.Unauthorized {
@@ -486,7 +490,7 @@ final class Account {
         return true
     }
 
-    private func wholeStacks(_ files: [String]) -> [String] {
+    func wholeStacks(_ files: [String]) -> [String] {
         Array(Set(files.flatMap { snapshot?.wholeStack(ofFile: $0) ?? [$0] }))
     }
 

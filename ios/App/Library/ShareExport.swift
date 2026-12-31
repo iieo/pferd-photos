@@ -65,6 +65,7 @@ nonisolated enum ShareExport {
         let resources = PHAssetResource.assetResources(for: asset)
         // Live Photos are shared as a still picture, their video part never leaves the library.
         let wanted: [PHAssetResourceType] = asset.mediaType == .video ? [.fullSizeVideo, .video] : [.fullSizePhoto, .photo]
+        if AssetExport.lacksEdit(asset, resources) { throw AssetExport.Failure.notDownloaded }
         guard let resource = wanted.lazy.compactMap({ type in resources.first { $0.type == type } }).first else {
             throw LibraryError.exportFailed
         }

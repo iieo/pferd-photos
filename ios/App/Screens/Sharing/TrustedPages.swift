@@ -163,11 +163,11 @@ struct TrustedAccessPage: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .task { await load() }
-        .confirmationDialog("Zugang anfragen?", isPresented: $asksToRequest, titleVisibility: .visible) {
+        .alert("Zugang anfragen?", isPresented: $asksToRequest) {
             Button("Anfragen") { run { try await $0.requestTrustedAccess(accountId: id) } }
             Button("Abbrechen", role: .cancel) {}
         } message: { Text("Die Person bekommt sofort eine E-Mail und kann ablehnen.") }
-        .confirmationDialog("Nicht mehr Vertrauensperson sein?", isPresented: $asksToResign, titleVisibility: .visible) {
+        .alert("Nicht mehr Vertrauensperson sein?", isPresented: $asksToResign) {
             Button("Aufhören", role: .destructive) {
                 run {
                     try await $0.resignTrustedAccess(accountId: id)

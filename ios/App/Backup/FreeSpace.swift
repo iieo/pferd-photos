@@ -15,9 +15,10 @@ enum FreeSpace {
         guard let session = account.session, let safe = try? await session.safeToRemoveLocalIds() else { return Candidates() }
         let confirmed = Set(safe)
         let assets = PhotoSource.items(ids: safe.filter { !AssetPart.isPart($0) }).fetch().allObjects.reversed()
+        let locked = LockedAlbums.shared.photos
         var found = Candidates()
         var sizes: [String: Int64] = [:]
-        for asset in assets where (asset.creationDate ?? .distantPast) < date {
+        for asset in assets where (asset.creationDate ?? .distantPast) < date && !locked.contains(asset.localIdentifier) {
             guard found.assets.count < maximum, !Task.isCancelled else { break }
             guard await account.engine.isComplete(asset, safe: confirmed) else { continue }
             found.assets.append(asset)

@@ -11,6 +11,9 @@ struct PeoplePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Hint("Vergleiche mit jeder Person einmal den Sicherheitscode. So merkst du, wenn jemand die Schlüssel vertauscht.").padding(.horizontal, 16).padding(.vertical, 6)
+            Button { open(.findPerson) } label: { RowLabel(icon: "magnifyingglass", title: "Person suchen") }.accessibilityIdentifier("find-contact")
+            Line()
+            if people == nil, errorMessage == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
             if let errorMessage { FormError(text: errorMessage).padding(16) }
             ForEach(people ?? [], id: \.accountId) { person in
                 Button { open(.safetyCode(person.accountId)) } label: {
@@ -19,11 +22,10 @@ struct PeoplePage: View {
                 .accessibilityIdentifier("contact-\(person.email)")
                 Line()
             }
-            Button { open(.findPerson) } label: { RowLabel(icon: "magnifyingglass", title: "Person suchen") }.accessibilityIdentifier("find-contact")
         }
         .buttonStyle(.plain)
         .task(id: account.lastSync) {
-            do { people = try await account.signedIn().contacts() } catch { errorMessage = ErrorText.text(error) }
+            do { (people, errorMessage) = (try await account.signedIn().contacts(), nil) } catch { if !Task.isCancelled, people == nil { errorMessage = ErrorText.text(error) } }
         }
     }
 

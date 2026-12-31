@@ -27,7 +27,7 @@
 	<key>UIBackgroundModes</key>
 	<array><string>fetch</string><string>processing</string></array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array><string>$(APP_BUNDLE_ID).backup</string><string>$(APP_BUNDLE_ID).refresh</string></array>
+	<array><string>$(APP_BUNDLE_ID).backup</string><string>$(APP_BUNDLE_ID).catchup</string><string>$(APP_BUNDLE_ID).refresh</string><string>$(APP_BUNDLE_ID).continued.*</string></array>
 #ifdef DEVELOPMENT
 	<key>NSAppTransportSecurity</key>
 	<dict>

@@ -6,6 +6,8 @@ struct DuplicatesScreen: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var result: Duplicates.Result?
+    /// Of the copies, only where it is certain.
+    @State private var bytes: [String: Int64] = [:]
     @State private var progress = 0.0
     @State private var skipped: Set<String> = []
     @State private var opened: Opened?
@@ -21,11 +23,9 @@ struct DuplicatesScreen: View {
     private var copies: Int { chosen.reduce(0) { $0 + $1.copies.count } }
 
     var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 0) { ReceiptBar(); content }
+            .pageTop("Doppelte")
             .background(Theme.background.ignoresSafeArea())
-            .navigationTitle("Doppelte")
-            .navigationBarTitleDisplayMode(.inline)
             .task(id: library.revision) { await find() }
             .fullScreenCover(item: $opened) { PhotoPager(list: $0.list, startID: $0.id, album: nil) }
             .photoActions(actions)
@@ -44,6 +44,7 @@ struct DuplicatesScreen: View {
                 ProgressView(value: progress).tint(Theme.ink).frame(maxWidth: 240)
                 Text("Dateien werden verglichen").font(.brand(16)).foregroundStyle(Theme.muted)
             }
+            .frame(maxHeight: .infinity)
             .accessibilityElement(children: .combine)
         }
     }
@@ -52,12 +53,13 @@ struct DuplicatesScreen: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Diese Dateien sind bis aufs letzte Byte gleich. Alben und Favorit gehen auf das Foto über, das bleibt. Gelöschte Kopien liegen 30 Tage in „Zuletzt gelöscht“.")
+                    Text("Diese Dateien sind bis aufs letzte Byte gleich. Alben und Favorit gehen auf das Foto über, das bleibt. Gelöschte Kopien liegen 30 Tage in „Zuletzt gelöscht“, danach ist der Platz frei.")
                     if result.unchecked > 0 { Text("\(result.unchecked) Fotos liegen nur in iCloud und ließen sich nicht vergleichen.") }
                 }
                 .font(.brand(16)).foregroundStyle(Theme.muted).padding(16)
                 ForEach(result.groups) { group in
                     row(group)
+                    if let size = saving(group) { size.font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted).padding(.horizontal, 16).padding(.top, -6).padding(.bottom, 10) }
                     Line()
                 }
                 if typeSize.isAccessibilitySize { mergeButton }
@@ -68,13 +70,27 @@ struct DuplicatesScreen: View {
 
     private var mergeButton: some View {
         Button { merge() } label: {
-            Text(isWorking ? "Bitte warten" : "\(copies) Kopien löschen").frame(maxWidth: .infinity)
+            let saved = Duplicates.savings(chosen, bytes)
+            let size = saved.bytes.formatted(.byteCount(style: .file))
+            Group {
+                if isWorking { Text("Bitte warten") } else if copies == 0 || saved.bytes == 0 { Text("\(copies) Kopien löschen") } else {
+                    saved.isComplete ? Text("\(copies) Kopien löschen, \(size)") : Text("\(copies) Kopien löschen, mindestens \(size)")
+                }
+            }
+            .monospacedDigit()
+            .frame(maxWidth: .infinity)
         }
         .buttonStyle(PrimaryButtonStyle())
         .disabled(copies == 0 || isWorking)
         .accessibilityIdentifier("merge-duplicates")
         .padding(16)
         .background(Theme.background)
+    }
+
+    private func saving(_ group: Duplicates.Group) -> Text? {
+        let saved = Duplicates.savings([group], bytes)
+        guard saved.bytes > 0, saved.isComplete else { return nil }
+        return Text("Spart \(saved.bytes.formatted(.byteCount(style: .file)))")
     }
 
     private func row(_ group: Duplicates.Group) -> some View {
@@ -113,8 +129,16 @@ struct DuplicatesScreen: View {
     }
 
     private func find() async {
-        let found = await Duplicates.find { value in Task { @MainActor in progress = value } }
-        if !Task.isCancelled { result = found }
+        await LockedAlbums.shared.ready()
+        let found = await Duplicates.find(without: LockedAlbums.shared.photos) { value in Task { @MainActor in progress = value } }
+        var sizes: [String: Int64] = [:]
+        for copy in found.groups.flatMap(\.copies) {
+            guard !Task.isCancelled else { return }
+            sizes[copy.localIdentifier] = await FileSizes.shared.bytes(of: copy)
+        }
+        guard !Task.isCancelled else { return }
+        bytes = sizes
+        result = Duplicates.Result(groups: Duplicates.largestFirst(found.groups, sizes), unchecked: found.unchecked)
     }
 
     private func open(_ asset: PHAsset, of group: Duplicates.Group) {

@@ -12,7 +12,8 @@ nonisolated enum MemoryPictures {
     /// Guards the folder. It counts up with every emptying, so that pictures still being prepared stay out.
     private static let turn = Mutex(0)
 
-    static var isOn: Bool { UserDefaults.standard.object(forKey: widgetKey) as? Bool ?? true }
+    /// Everybody sees the home screen, so with a locked app there is nothing on it.
+    static var isOn: Bool { (UserDefaults.standard.object(forKey: widgetKey) as? Bool ?? true) && !LockFile.current.isOn }
 
     static func isOnHomeScreen() async -> Bool {
         await withCheckedContinuation { continuation in
@@ -58,9 +59,9 @@ nonisolated enum MemoryPictures {
     }
 
     /// The identifier is not a file name, and nobody else needs to know it.
-    private static func start(of photo: PhotoItem) -> String { String(StreamHasher.sum(of: Data(photo.id.utf8)).prefix(32)) }
+    private static func start(of id: String) -> String { String(StreamHasher.sum(of: Data(id.utf8)).prefix(32)) }
 
-    private static func name(of photo: PhotoItem) -> String { "\(start(of: photo))-\(photo.asset?.modificationDate?.milliseconds ?? 0).jpg" }
+    private static func name(of photo: PhotoItem) -> String { "\(start(of: photo.id))-\(photo.asset?.modificationDate?.milliseconds ?? 0).jpg" }
 
     @concurrent
     private static func write(_ shelf: MemoryShelf, _ photos: [String: PhotoItem], _ started: Int) async {
@@ -127,9 +128,11 @@ nonisolated enum MemoryPictures {
     }
 
     /// Photos that were deleted or archived a moment ago. What takes their place comes with the next `refresh`.
-    static func remove(_ photos: [PhotoItem]) {
+    static func remove(_ photos: [PhotoItem]) { remove(ids: photos.map(\.id)) }
+
+    static func remove(ids: some Sequence<String>) {
         guard let folder = MemoryShelf.folder, var shelf = MemoryShelf.load(), !shelf.entries.isEmpty else { return }
-        let gone = Set(photos.map(start))
+        let gone = Set(ids.map(start))
         func isGone(_ name: String) -> Bool { gone.contains(String(name.prefix(32))) }
         let hasChanged = turn.withLock { now in
             guard shelf.entries.contains(where: { isGone($0.picture) }) else { return false }

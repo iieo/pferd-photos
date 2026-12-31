@@ -1,6 +1,356 @@
 {
   "sourceLanguage": "de",
   "strings": {
+    "%@\n\n%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@\n\n%2$@"
+          }
+        }
+      }
+    },
+    "%@ und %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@"
+          }
+        }
+      }
+    },
+    "%lld gemeinsame Fotos": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld gemeinsames Foto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld gemeinsame Fotos"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld shared photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld shared photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Am häufigsten zusammen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most often together"
+          }
+        }
+      }
+    },
+    "Auswahl aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear selection"
+          }
+        }
+      }
+    },
+    "Bisher ist auf jedem Foto nur eine Person mit Namen zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So far every photo shows only one person with a name."
+          }
+        }
+      }
+    },
+    "Bisher nur %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only %@ so far"
+          }
+        }
+      }
+    },
+    "Dasselbe steht als Liste unter „Am häufigsten zusammen“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The same is listed under “Most often together”."
+          }
+        }
+      }
+    },
+    "Fotos ansehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View Photos"
+          }
+        }
+      }
+    },
+    "Gib Gesichtern unter „Alle“ einen Namen. Dann siehst du hier, wer oft zusammen auf Fotos ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name faces under “All”. Then you see here who is often in photos together."
+          }
+        }
+      }
+    },
+    "Im Kreis mit %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In a circle with %@"
+          }
+        }
+      }
+    },
+    "Im selben Kreis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the same circle"
+          }
+        }
+      }
+    },
+    "Karte anpassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust map"
+          }
+        }
+      }
+    },
+    "Karte wird vorbereitet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the map"
+          }
+        }
+      }
+    },
+    "Keine gemeinsamen Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shared photos"
+          }
+        }
+      }
+    },
+    "Kreise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circles"
+          }
+        }
+      }
+    },
+    "Linie ab": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Line from"
+          }
+        }
+      }
+    },
+    "Mehr anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show More"
+          }
+        }
+      }
+    },
+    "Nah beieinander steht, wer die meisten gemeinsamen Fotos hat.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People with the most shared photos stand close."
+          }
+        }
+      }
+    },
+    "Nah beieinander steht, wer meistens zusammen auf Fotos ist, auch bei wenigen Fotos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People who are mostly photographed together stand close, even with few photos."
+          }
+        }
+      }
+    },
+    "Neu anordnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rearrange"
+          }
+        }
+      }
+    },
+    "Niemand mit diesem Namen ist mit anderen auf einem Foto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody with this name is in a photo with others."
+          }
+        }
+      }
+    },
+    "Niemand mit diesem Namen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody with this name."
+          }
+        }
+      }
+    },
+    "Noch keine gemeinsamen Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shared photos yet"
+          }
+        }
+      }
+    },
+    "Noch keine gemeinsamen Fotos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No shared photos yet."
+          }
+        }
+      }
+    },
+    "Noch niemand hat einen Namen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody has a name yet"
+          }
+        }
+      }
+    },
+    "Nähe bedeutet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close together means"
+          }
+        }
+      }
+    },
+    "Ohne Verbindung ausblenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide people without a line"
+          }
+        }
+      }
+    },
+    "Selten getrennt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rarely apart"
+          }
+        }
+      }
+    },
+    "Sobald noch jemand einen Namen hat, siehst du hier, wer oft zusammen auf Fotos ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once somebody else has a name, you see here who is often in photos together."
+          }
+        }
+      }
+    },
+    "Viele Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Many photos"
+          }
+        }
+      }
+    },
+    "Wer oft zusammen auf Fotos ist, bildet einen Kreis. Auf der Karte haben sie Ringe in derselben Farbe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People who are often in photos together form a circle. On the map they have rings of the same color."
+          }
+        }
+      }
+    },
     "„%@“ kommt erst mit dem Passwort wieder in dein Konto.": {
       "localizations": {
         "en": {
@@ -67,6 +417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ used"
+          }
+        }
+      }
+    },
+    "%@ bis %@, Länge %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@, length %3$@"
           }
         }
       }
@@ -851,46 +1211,6 @@
         }
       }
     },
-    "%lld Fotos fehlen noch. Gerade werden %@ gesendet.": {
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Foto fehlt noch. Gerade werden %2$@ gesendet."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Fotos fehlen noch. Gerade werden %2$@ gesendet."
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld photo is still missing. Sending %2$@."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld photos are still missing. Sending %2$@."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld Fotos gelöscht": {
       "localizations": {
         "de": {
@@ -1124,46 +1444,6 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld photos are not backed up yet and stay only on this device. What is only in the backup appears here again after you sign in."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Fotos sind nur auf diesem Gerät, weil ihre Kopie gelöscht wurde.": {
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Foto ist nur auf diesem Gerät, weil seine Kopie gelöscht wurde."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Fotos sind nur auf diesem Gerät, weil ihre Kopie gelöscht wurde."
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld photo is only on this device because its copy was deleted."
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld photos are only on this device because their copies were deleted."
                 }
               }
             }
@@ -1841,16 +2121,6 @@
         }
       }
     },
-    "Album umbenennen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rename Album"
-          }
-        }
-      }
-    },
     "Album verlassen": {
       "localizations": {
         "en": {
@@ -2257,16 +2527,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use mobile data too"
-          }
-        }
-      }
-    },
-    "Auf dem anderen Gerät steht der Code im Menü unter „Personen“.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On the other device the code is in the menu under “People”."
           }
         }
       }
@@ -3501,16 +3761,6 @@
         }
       }
     },
-    "Der Datensparmodus ist an. Danach geht es weiter.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Low Data Mode is on. It continues afterwards."
-          }
-        }
-      }
-    },
     "Der Fernseher zeigt „%@“ höchstens 12 Stunden. Du kannst es hier jederzeit beenden.": {
       "localizations": {
         "en": {
@@ -3601,26 +3851,6 @@
         }
       }
     },
-    "Der Server braucht eine Pause. Es geht von selbst weiter.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The server needs a break. It continues by itself."
-          }
-        }
-      }
-    },
-    "Der Server braucht eine Pause. Weiter geht es von selbst um %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The server needs a break. It continues by itself at %@."
-          }
-        }
-      }
-    },
     "Der Server hat Album, Ende oder Rechte dieses Links verändert. Beende ihn und frage den Betreiber nach dem Grund.": {
       "localizations": {
         "en": {
@@ -3677,16 +3907,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The server did not send everything"
-          }
-        }
-      }
-    },
-    "Der Server hat sie noch nicht angenommen. Der nächste Versuch ist um %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The server has not accepted them yet. The next try is at %@."
           }
         }
       }
@@ -3861,16 +4081,6 @@
         }
       }
     },
-    "Der Stromsparmodus ist an. Danach geht es weiter.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Low Power Mode is on. It continues afterwards."
-          }
-        }
-      }
-    },
     "Die App darf die Kamera nicht benutzen. Erlaube es in den Einstellungen oder tippe den Code ab.": {
       "localizations": {
         "en": {
@@ -3897,16 +4107,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The app could not read or write its data on this device. Check the free storage."
-          }
-        }
-      }
-    },
-    "Die App vergleicht deine Fotos mit der Sicherung.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The app compares your photos with the backup."
           }
         }
       }
@@ -4111,16 +4311,6 @@
         }
       }
     },
-    "Die Suche nach Motiven und Text ist aus. Du kannst sie im Menü einschalten.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Searching for subjects and text is off. You can turn it on in the menu."
-          }
-        }
-      }
-    },
     "Die übrigen teilen": {
       "localizations": {
         "en": {
@@ -4237,16 +4427,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The app could not read these files or the server rejected them."
-          }
-        }
-      }
-    },
-    "Diese Dateien sind bis aufs letzte Byte gleich. Alben und Favorit gehen auf das Foto über, das bleibt. Gelöschte Kopien liegen 30 Tage in „Zuletzt gelöscht“.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "These files are identical to the last byte. Albums and favorite move to the photo that stays. Deleted copies stay in “Recently Deleted” for 30 days."
           }
         }
       }
@@ -4587,6 +4767,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "You did not add this person, but the server lists them. They see nothing new. Remove them and ask the operator why."
+          }
+        }
+      }
+    },
+    "Was nur in der Sicherung liegt, kann nur in ein gesichertes Album, und davon hast du noch keins. Gib dem ersten einen Namen, die Auswahl kommt gleich hinein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is only in the backup can only go into a backed-up album, and you have none yet. Name your first one and the selection goes right in."
+          }
+        }
+      }
+    },
+    "Nichts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
           }
         }
       }
@@ -5121,16 +5321,6 @@
         }
       }
     },
-    "Für Suche und Stapel, nur auf diesem Gerät. Motive erkennt nur ein echtes iPhone, nicht der Simulator.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "For search and stacks, only on this device. Only a real iPhone recognizes subjects, not the simulator."
-          }
-        }
-      }
-    },
     "Für wen?": {
       "localizations": {
         "en": {
@@ -5481,16 +5671,6 @@
         }
       }
     },
-    "In den Papierkorb legen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move to Trash"
-          }
-        }
-      }
-    },
     "In der richtigen Reihenfolge, mit Leerzeichen dazwischen.": {
       "localizations": {
         "en": {
@@ -5747,16 +5927,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No connection to the server"
-          }
-        }
-      }
-    },
-    "Keine Verbindung zum Server. Es geht von selbst weiter.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No connection to the server. It continues by itself."
           }
         }
       }
@@ -6787,16 +6957,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only you see this name."
-          }
-        }
-      }
-    },
-    "Nur noch in deiner Sicherung. Dort bleibt es 30 Tage im Papierkorb und ist dann endgültig weg.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only in your backup. It stays in the trash there for 30 days and is then gone for good."
           }
         }
       }
@@ -7891,16 +8051,6 @@
         }
       }
     },
-    "Versuche es mit einem Motiv wie „Hund“, einem Ort, einem Wort im Bild oder „Juni 2024“.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Try a subject like “dog”, a place, a word in the picture or “June 2024”."
-          }
-        }
-      }
-    },
     "Vertrauensperson": {
       "localizations": {
         "en": {
@@ -8077,16 +8227,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waiting for the backup. The top of the menu says why."
-          }
-        }
-      }
-    },
-    "Wartet auf WLAN. Mobilfunk kannst du unter „Sicherung“ erlauben.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting for Wi-Fi. You can allow mobile data under “Backup”."
           }
         }
       }
@@ -8537,6 +8677,5776 @@
           "stringUnit": {
             "state": "translated",
             "value": "Back"
+          }
+        }
+      }
+    },
+    "Auf diesem Gerät ist kein Code eingerichtet. Ohne ihn lässt sich nichts sperren und nichts Gesperrtes öffnen. Du kannst ihn in den iOS-Einstellungen anlegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device has no passcode. Without one nothing can be locked and nothing locked can be opened. You can set one in the iOS Settings."
+          }
+        }
+      }
+    },
+    "Damit nur du deine Fotos siehst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So that only you see your photos."
+          }
+        }
+      }
+    },
+    "Damit nur du dieses Album siehst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So that only you see this album."
+          }
+        }
+      }
+    },
+    "Damit nur du die App sperren kannst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So that only you can lock the app."
+          }
+        }
+      }
+    },
+    "Damit nur du die Sperre ausschalten kannst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So that only you can turn off the lock."
+          }
+        }
+      }
+    },
+    "Damit nur du dieses Album sperren kannst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So that only you can lock this album."
+          }
+        }
+      }
+    },
+    "Gesperrt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locked"
+          }
+        }
+      }
+    },
+    "Album gesperrt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album locked"
+          }
+        }
+      }
+    },
+    "Album schließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Album"
+          }
+        }
+      }
+    },
+    "App sperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock app"
+          }
+        }
+      }
+    },
+    "Öffnen mit Face ID, Touch ID oder dem Code des Geräts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open with Face ID, Touch ID or the device passcode"
+          }
+        }
+      }
+    },
+    "Nach dem Verlassen sperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock after leaving"
+          }
+        }
+      }
+    },
+    "Sofort": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At once"
+          }
+        }
+      }
+    },
+    "%lld Min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        }
+      }
+    },
+    "Solange die Sperre an ist, zeigt das Widget keine Fotos. Die Sicherung läuft weiter.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While the lock is on, the widget shows no photos. The backup goes on."
+          }
+        }
+      }
+    },
+    "Gesperrte Alben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locked albums"
+          }
+        }
+      }
+    },
+    "Öffne ein Album und wähle unter „Mehr“ den Punkt „Album sperren“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open an album and choose “Lock Album” under “More”."
+          }
+        }
+      }
+    },
+    "Die Sperre schützt vor Blicken auf dieses Gerät. Vor dem Betreiber des Servers schützt deine Fotos die Verschlüsselung, mit oder ohne Sperre. Was in der Mediathek dieses Geräts liegt, bleibt in Apples Fotos-App sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The lock keeps others from looking at your photos on this device. Encryption protects them from whoever runs the server, with or without the lock. What is in the library of this device stays visible in Apple’s Photos app."
+          }
+        }
+      }
+    },
+    "Gerade nicht erreichbar. Seine Fotos bleiben verborgen, bis du die Sperre aufhebst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available right now. Its photos stay hidden until you remove the lock."
+          }
+        }
+      }
+    },
+    "Aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "Sperre von „%@“ aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove lock from “%@”"
+          }
+        }
+      }
+    },
+    "Öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        }
+      }
+    },
+    "Sperre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock"
+          }
+        }
+      }
+    },
+    "Sperre aufheben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Lock"
+          }
+        }
+      }
+    },
+    "Album sperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock Album"
+          }
+        }
+      }
+    },
+    "Album sperren?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock album?"
+          }
+        }
+      }
+    },
+    "Sperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock"
+          }
+        }
+      }
+    },
+    "Auf diesem Gerät öffnet es dann nur mit Face ID, Touch ID oder dem Code. Seine Fotos fehlen überall sonst in der App und im Widget. Was auch in der Mediathek liegt, bleibt in Apples Fotos-App sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this device it then only opens with Face ID, Touch ID or the passcode. Its photos no longer appear anywhere else in the app or in the widget. What is also in the photo library stays visible in Apple’s Photos app."
+          }
+        }
+      }
+    },
+    "Es öffnet dann nur mit Face ID, Touch ID oder dem Code des Geräts. Seine Fotos fehlen überall sonst in der App und im Widget. In Apples Fotos-App bleiben sie sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It then only opens with Face ID, Touch ID or the device passcode. Its photos no longer appear anywhere else in the app or in the widget. They stay visible in Apple’s Photos app."
+          }
+        }
+      }
+    },
+    "Fotos aus gesperrten Alben bleiben auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos from locked albums stay on this device."
+          }
+        }
+      }
+    },
+    "Rückgängig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        }
+      }
+    },
+    "Rückgängig gemacht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undone"
+          }
+        }
+      }
+    },
+    "%@. Oben kannst du es rückgängig machen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. You can undo it at the top."
+          }
+        }
+      }
+    },
+    "Meldung schließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close message"
+          }
+        }
+      }
+    },
+    "Einiges hat sich inzwischen geändert und bleibt, wie es ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of it has changed meanwhile and stays as it is."
+          }
+        }
+      }
+    },
+    "Das Album hat sich inzwischen geändert. Es bleibt, wie es ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The album has changed meanwhile. It stays as it is."
+          }
+        }
+      }
+    },
+    "In den Papierkorb gelegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to the trash"
+          }
+        }
+      }
+    },
+    "Gelöscht. In Apples Fotos-App findest du es noch 30 Tage unter „Zuletzt gelöscht“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted. In Apple’s Photos app you find it under “Recently Deleted” for another 30 days."
+          }
+        }
+      }
+    },
+    "Aus „%@“ entfernt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed from “%@”"
+          }
+        }
+      }
+    },
+    "Datum geändert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date changed"
+          }
+        }
+      }
+    },
+    "Stapel aufgelöst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stack taken apart"
+          }
+        }
+      }
+    },
+    "Album „%@“ gelöscht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album “%@” deleted"
+          }
+        }
+      }
+    },
+    "%lld Fotos zu den Favoriten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos added to favorites"
+          }
+        }
+      }
+    },
+    "%lld Fotos aus den Favoriten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos removed from favorites"
+          }
+        }
+      }
+    },
+    "Kontakte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacts"
+          }
+        }
+      }
+    },
+    "Auf dem anderen Gerät steht der Code im Menü unter „Kontakte“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the other device you find the code in the menu under “Contacts”."
+          }
+        }
+      }
+    },
+    "Fotos werden gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backing up photos"
+          }
+        }
+      }
+    },
+    "Beim Verlassen weiter sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep backing up when I leave"
+          }
+        }
+      }
+    },
+    "Das iPhone lässt das gerade nicht zu. Lass die App offen oder versuche es später noch einmal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The iPhone does not allow this right now. Keep the app open or try again later."
+          }
+        }
+      }
+    },
+    "Fotos sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back up photos"
+          }
+        }
+      }
+    },
+    "Sichert neue Fotos auf deinem Server, ohne die App zu öffnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backs up new photos to your server without opening the app."
+          }
+        }
+      }
+    },
+    "Die Sicherung ist nicht eingerichtet oder ausgeschaltet. Öffne die App unter „Sicherung“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The backup is not set up or turned off. Open “Backup” in the app."
+          }
+        }
+      }
+    },
+    "Bei geschlossener App": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While the app is closed"
+          }
+        }
+      }
+    },
+    "Kurzbefehle öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Shortcuts"
+          }
+        }
+      }
+    },
+    "iOS entscheidet, wann die App weitermachen darf, am ehesten am Strom und im WLAN. Wische sie nicht aus der App-Übersicht nach oben weg. Dann pausiert die Sicherung, bis du die App wieder öffnest.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS decides when the app may go on, most likely while charging and on Wi-Fi. Do not swipe it up out of the app switcher. The backup then pauses until you open the app again."
+          }
+        }
+      }
+    },
+    "Tipp: Lege in „Kurzbefehle“ unter „Automation“ für „Ladegerät“ die Aktion „Fotos sichern“ an und wähle „Sofort ausführen“. Dann startet die Sicherung, sobald du das iPhone lädst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tip: In Shortcuts, under “Automation”, add the action “Back up photos” for “Charger” and choose “Run Immediately”. The backup then starts whenever you charge your iPhone."
+          }
+        }
+      }
+    },
+    "Bisher wurde hier noch nichts gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing has been backed up this way yet."
+          }
+        }
+      }
+    },
+    "Zuletzt %lld Fotos gesichert, %@": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zuletzt %1$lld Foto gesichert, %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zuletzt %1$lld Fotos gesichert, %2$@"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Last backed up %1$lld photo, %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Last backed up %1$lld photos, %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Die Hintergrundaktualisierung ist aus. iOS startet die App dann nicht von selbst zum Sichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background App Refresh is off. iOS then does not start the app for the backup."
+          }
+        }
+      }
+    },
+    "Die Hintergrundaktualisierung ist auf diesem Gerät gesperrt, zum Beispiel durch die Bildschirmzeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background App Refresh is blocked on this device, for example by Screen Time."
+          }
+        }
+      }
+    },
+    "Die App sieht nur ausgewählte Fotos. Neue sichert sie erst, wenn sie auf alle zugreifen darf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app only sees selected photos. It backs up new ones once it may access all of them."
+          }
+        }
+      }
+    },
+    "Der Stromsparmodus ist an. Solange macht die Sicherung Pause.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low Power Mode is on. The backup is paused until it is off."
+          }
+        }
+      }
+    },
+    "Gerade ist kein WLAN da. Mobilfunk ist für die Sicherung ausgeschaltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no Wi-Fi right now. Mobile data is off for the backup."
+          }
+        }
+      }
+    },
+    "Gerade gibt es keine Verbindung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no connection right now."
+          }
+        }
+      }
+    },
+    "Neu gesichert: %lld. Es fehlen noch: %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newly backed up: %1$lld. Still missing: %2$lld."
+          }
+        }
+      }
+    },
+    "Aufräumen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clean Up"
+          }
+        }
+      }
+    },
+    "Große Videos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large Videos"
+          }
+        }
+      }
+    },
+    "Unscharfe Bilder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blurry Pictures"
+          }
+        }
+      }
+    },
+    "Alte Bildschirmfotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Old Screenshots"
+          }
+        }
+      }
+    },
+    "Hier steht, was Platz braucht und was du vielleicht nicht mehr brauchst. Gelöscht wird nur, was du auswählst. Favoriten sind nie dabei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Here is what takes up space and what you may no longer need. Only what you select is deleted. Favorites are never included."
+          }
+        }
+      }
+    },
+    "Der Platz wird frei, wenn die Fotos nach 30 Tagen aus „Zuletzt gelöscht“ verschwinden oder du sie dort vorher löschst. Liegt ein Original nur in iCloud, wird der Platz dort frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The space is freed when the photos leave “Recently Deleted” after 30 days, or earlier if you delete them there. If an original is only in iCloud, the space is freed there."
+          }
+        }
+      }
+    },
+    "„Inhalte erkennen“ ist aus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Recognize Contents” is off"
+          }
+        }
+      }
+    },
+    "Wird gesucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching"
+          }
+        }
+      }
+    },
+    "%@, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%@, mindestens %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, at least %2$@"
+          }
+        }
+      }
+    },
+    "%lld Videos": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Video"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Videos"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld video"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld videos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Alle auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select All"
+          }
+        }
+      }
+    },
+    "Nichts auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select None"
+          }
+        }
+      }
+    },
+    "Nichts ausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing Selected"
+          }
+        }
+      }
+    },
+    "Unscharfe Bilder findet die App beim Durchsehen deiner Fotos. Das macht sie nur auf diesem Gerät und nur, wenn du es einschaltest.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app finds blurry pictures while looking through your photos. It does that only on this device and only if you turn it on."
+          }
+        }
+      }
+    },
+    "Bei %lld Videos nennt iOS die Größe nicht, weil sie nur in iCloud liegen.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Bei %lld Video nennt iOS die Größe nicht, weil es nur in iCloud liegt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Bei %lld Videos nennt iOS die Größe nicht, weil sie nur in iCloud liegen."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "iOS does not tell the size of %lld video because it is only in iCloud."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "iOS does not tell the size of %lld videos because they are only in iCloud."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Kein Video ist größer als 50 MB.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No video is larger than 50 MB."
+          }
+        }
+      }
+    },
+    "Bisher ist kein Bild deutlich unscharf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So far no picture is clearly blurry."
+          }
+        }
+      }
+    },
+    "Kein Bildschirmfoto ist älter als 30 Tage.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No screenshot is older than 30 days."
+          }
+        }
+      }
+    },
+    "Alle ab 50 MB, die größten zuerst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All from 50 MB, the largest first."
+          }
+        }
+      }
+    },
+    "Bilder, auf denen nichts scharf ist. Hochformat mit weichem Hintergrund gehört nicht dazu. Sieh sie dir vor dem Löschen an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pictures in which nothing is sharp. Portraits with a soft background are not included. Look at them before deleting."
+          }
+        }
+      }
+    },
+    "Älter als 30 Tage. Schau nach, ob ein Beleg oder eine Fahrkarte dabei ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Older than 30 days. Check whether a receipt or a ticket is among them."
+          }
+        }
+      }
+    },
+    "%lld löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %lld"
+          }
+        }
+      }
+    },
+    "%lld löschen, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$lld, %2$@"
+          }
+        }
+      }
+    },
+    "%lld löschen, mindestens %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %1$lld, at least %2$@"
+          }
+        }
+      }
+    },
+    "%lld Kopien löschen, %@": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Kopie löschen, %2$@ frei"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Kopien löschen, %2$@ frei"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %1$lld Copy, Free %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %1$lld Copies, Free %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Kopien löschen, mindestens %@": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Kopie löschen, mindestens %2$@ frei"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Kopien löschen, mindestens %2$@ frei"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %1$lld Copy, Free at Least %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %1$lld Copies, Free at Least %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Spart %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves %@"
+          }
+        }
+      }
+    },
+    "Diese Dateien sind bis aufs letzte Byte gleich. Alben und Favorit gehen auf das Foto über, das bleibt. Gelöschte Kopien liegen 30 Tage in „Zuletzt gelöscht“, danach ist der Platz frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These files are identical down to the last byte. Albums and favorites pass to the photo that stays. Deleted copies stay in “Recently Deleted” for 30 days, then the space is free."
+          }
+        }
+      }
+    },
+    "Vergleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare"
+          }
+        }
+      }
+    },
+    "Trennlinie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividing line"
+          }
+        }
+      }
+    },
+    "Links davon liegt das linke Foto, rechts davon das rechte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The left photo is to the left of it, the right one to the right."
+          }
+        }
+      }
+    },
+    "Nur das linke Foto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the left photo"
+          }
+        }
+      }
+    },
+    "Nur das rechte Foto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the right photo"
+          }
+        }
+      }
+    },
+    "Das linke Foto auf %@ der Breite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The left photo on %@ of the width"
+          }
+        }
+      }
+    },
+    "Linkes Foto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left photo"
+          }
+        }
+      }
+    },
+    "Rechtes Foto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right photo"
+          }
+        }
+      }
+    },
+    "%@, %lld von %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$lld of %3$lld"
+          }
+        }
+      }
+    },
+    "Nimmt das nächste Foto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takes the next photo."
+          }
+        }
+      }
+    },
+    "Wird gezeigt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown"
+          }
+        }
+      }
+    },
+    "Dieses zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show This One"
+          }
+        }
+      }
+    },
+    "Reise im %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trip in %@"
+          }
+        }
+      }
+    },
+    "Album für deine Reise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album for Your Trip"
+          }
+        }
+      }
+    },
+    "Album angelegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album Created"
+          }
+        }
+      }
+    },
+    "Album aus %lld Fotos anlegen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make an album of %lld photos?"
+          }
+        }
+      }
+    },
+    "Für diese Reise nicht vorschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do not suggest for this trip"
+          }
+        }
+      }
+    },
+    "Reisealben vorschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest Trip Albums"
+          }
+        }
+      }
+    },
+    "Nach ein paar Tagen weit weg von deinen üblichen Orten schlägt die App ein Album vor. Das erkennt nur dieses Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After a few days far from your usual places the app suggests an album. Only this device works that out."
+          }
+        }
+      }
+    },
+    "Vom %@ bis %@. Wähle ab, was nicht hinein soll.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %1$@ to %2$@. Deselect what should not be in it."
+          }
+        }
+      }
+    },
+    "Aus denselben Tagen, ohne Ort": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the Same Days, Without a Place"
+          }
+        }
+      }
+    },
+    "Weiter mit %lld Fotos": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Weiter mit %lld Foto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Weiter mit %lld Fotos"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Continue with %lld Photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Continue with %lld Photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Album anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create Album"
+          }
+        }
+      }
+    },
+    "Das Album liegt in deiner Sicherung. Geteilt wird es erst, wenn du es danach selbst teilst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The album is in your backup. It is only shared if you share it yourself afterwards."
+          }
+        }
+      }
+    },
+    "Das Album liegt in der Mediathek dieses Geräts. Teilen über diese App kannst du nur Alben in der Sicherung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The album is in the library of this device. With this app you can only share albums in the backup."
+          }
+        }
+      }
+    },
+    "Du findest es unter „Alben“. Bisher siehst nur du es.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You find it under “Albums”. So far only you can see it."
+          }
+        }
+      }
+    },
+    "Möchtest du es teilen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do you want to share it?"
+          }
+        }
+      }
+    },
+    "Wer das Album sieht, liest auch seinen Namen. Er kann verraten, wo du warst. Ändere ihn hier, wenn du das nicht willst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whoever sees the album also reads its name. It can reveal where you were. Change it here if you do not want that."
+          }
+        }
+      }
+    },
+    "Weiter zum Teilen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue to Sharing"
+          }
+        }
+      }
+    },
+    "Nicht teilen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don’t Share"
+          }
+        }
+      }
+    },
+    "Mitteilungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        }
+      }
+    },
+    "Mitteilungen sind aus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off"
+          }
+        }
+      }
+    },
+    "Dieses Gerät sieht selbst auf deinem Server nach, wenn iOS es lässt. Mitteilungen können deshalb Stunden später kommen oder ausbleiben, solange du die App nicht öffnest.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device checks your server itself whenever iOS allows it. Notifications can therefore arrive hours later, or not at all until you open the app."
+          }
+        }
+      }
+    },
+    "Erlaube sie in den Einstellungen dieses Geräts, dann kannst du hier wählen, welche du bekommst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow them in the settings of this device, then you can choose here which ones you get."
+          }
+        }
+      }
+    },
+    "Neue Fotos in geteilten Alben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Photos in Shared Albums"
+          }
+        }
+      }
+    },
+    "Neue Kommentare": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Comments"
+          }
+        }
+      }
+    },
+    "Fotos von Gästen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos from Guests"
+          }
+        }
+      }
+    },
+    "Wenn etwas im Eingang wartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When something waits in the inbox"
+          }
+        }
+      }
+    },
+    "Wenn jemand in dein Konto möchte oder eine Wartezeit endet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When someone wants to get into your account or a waiting time ends"
+          }
+        }
+      }
+    },
+    "Wenn sie 3 Tage lang nicht fertig wurde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When it did not finish for 3 days"
+          }
+        }
+      }
+    },
+    "Auf dem Sperrbildschirm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the Lock Screen"
+          }
+        }
+      }
+    },
+    "Namen zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Names"
+          }
+        }
+      }
+    },
+    "Geht nicht, solange die App-Sperre an ist": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not possible while the app lock is on"
+          }
+        }
+      }
+    },
+    "Von Personen und Alben. Sonst steht dort nur, wie viel neu ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Of people and albums. Otherwise it only says how much is new."
+          }
+        }
+      }
+    },
+    "Alben mit Mitteilungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albums with Notifications"
+          }
+        }
+      }
+    },
+    "Gesperrte Alben melden sich nie": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locked albums never notify you"
+          }
+        }
+      }
+    },
+    "Neue Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Photos"
+          }
+        }
+      }
+    },
+    "%lld neue Fotos": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neues Foto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neue Fotos"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld neue Fotos in einem geteilten Album": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neues Foto in einem geteilten Album"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neue Fotos in einem geteilten Album"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new photo in a shared album"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new photos in a shared album"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld neue Fotos in %lld geteilten Alben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld new photos in %2$lld shared albums"
+          }
+        }
+      }
+    },
+    "%lld neue Fotos in %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld new photos in %2$@"
+          }
+        }
+      }
+    },
+    "%lld neue Fotos von %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld new photos from %2$@"
+          }
+        }
+      }
+    },
+    "%@ hat %lld Fotos hinzugefügt": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ hat %2$lld Foto hinzugefügt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ hat %2$lld Fotos hinzugefügt"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ added %2$lld photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ added %2$lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@°": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@°"
+          }
+        }
+      }
+    },
+    "%lld neue Kommentare von %@": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld neuer Kommentar von %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld neue Kommentare von %2$@"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld new comment from %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld new comments from %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld neue Kommentare zu geteilten Fotos": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neuer Kommentar zu geteilten Fotos"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neue Kommentare zu geteilten Fotos"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new comment on shared photos"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new comments on shared photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Fotos warten im Eingang auf dich": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Foto wartet im Eingang auf dich"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Fotos warten im Eingang auf dich"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photo is waiting in your inbox"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos are waiting in your inbox"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Zugang zu deinem Konto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access to Your Account"
+          }
+        }
+      }
+    },
+    "Deine Vertrauensperson hat jetzt deinen Recovery Key. Öffne die App, wenn du das nicht willst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your trusted contact now has your recovery key. Open the app if you do not want that."
+          }
+        }
+      }
+    },
+    "Deine Vertrauensperson kann jetzt in dein Konto. Öffne die App, wenn du das nicht willst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your trusted contact can now get into your account. Open the app if you do not want that."
+          }
+        }
+      }
+    },
+    "Deine Vertrauensperson möchte in dein Konto. Tust du nichts, geht das ab %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your trusted contact wants to get into your account. If you do nothing, that is possible from %@."
+          }
+        }
+      }
+    },
+    "Ab %@ kann deine Vertrauensperson in dein Konto. Bis dahin kannst du in der App ablehnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %@ your trusted contact can get into your account. Until then you can decline in the app."
+          }
+        }
+      }
+    },
+    "Abspielen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play"
+          }
+        }
+      }
+    },
+    "Alle Bearbeitungen werden entfernt, auch die aus anderen Apps.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All edits are removed, including those made in other apps."
+          }
+        }
+      }
+    },
+    "Alles zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset Everything"
+          }
+        }
+      }
+    },
+    "Änderungen verwerfen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard Changes?"
+          }
+        }
+      }
+    },
+    "Anfang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        }
+      }
+    },
+    "Die Wartezeit ist vorbei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Waiting Time Is Over"
+          }
+        }
+      }
+    },
+    "Du kannst jemandem wieder in sein Konto helfen. Sieh in der App nach, ob die Anfrage noch gilt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can help someone back into their account. Check in the app whether the request is still valid."
+          }
+        }
+      }
+    },
+    "Sicherung prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the Backup"
+          }
+        }
+      }
+    },
+    "Seit 3 Tagen wurde sie nicht fertig, oder die App konnte nicht nachsehen. Öffne sie, dann geht es weiter oder du siehst den Grund.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For 3 days it did not finish, or the app could not check. Open the app, then it continues or you see the reason."
+          }
+        }
+      }
+    },
+    "Aus anderen Apps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From Other Apps"
+          }
+        }
+      }
+    },
+    "Ausrichtung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orientation"
+          }
+        }
+      }
+    },
+    "Ausschnitt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crop area"
+          }
+        }
+      }
+    },
+    "Automatisch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        }
+      }
+    },
+    "Bearbeitung einsetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste Edits"
+          }
+        }
+      }
+    },
+    "Bearbeitung zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Edit"
+          }
+        }
+      }
+    },
+    "%lld geteilte Dateien gesichert": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld geteilte Datei gesichert"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld geteilte Dateien gesichert"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld shared file saved"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld shared files saved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Diese Dateien waren schon da": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These files were already there"
+          }
+        }
+      }
+    },
+    "%lld Dateien sind jetzt unter „Fotos“.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Datei ist jetzt unter „Fotos“."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Dateien sind jetzt unter „Fotos“."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file is now under “Photos”."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files are now under “Photos”."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Dateien waren beschädigt oder kein Foto und kein Video. Sie wurden nicht gesichert.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Datei war beschädigt oder kein Foto und kein Video. Sie wurde nicht gesichert."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Dateien waren beschädigt oder kein Foto und kein Video. Sie wurden nicht gesichert."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file was damaged or neither a photo nor a video. It was not saved."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files were damaged or neither photos nor videos. They were not saved."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Fotos geändert, %lld unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld photos changed, %2$lld unchanged."
+          }
+        }
+      }
+    },
+    "%lld Fotos geändert, %lld unverändert. In geteilten Alben ist noch die alte Fassung zu sehen, bis die neue gesichert ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld photos changed, %2$lld unchanged. Shared albums still show the old version until the new one is backed up."
+          }
+        }
+      }
+    },
+    "%lld Gesichter verdeckt. Prüfe, ob eines fehlt.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ein Gesicht verdeckt. Prüfe, ob eines fehlt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Gesichter verdeckt. Prüfe, ob eines fehlt."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "One face covered. Check whether one is missing."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld faces covered. Check whether one is missing."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Prozent abgeschnitten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld percent cut off"
+          }
+        }
+      }
+    },
+    "16:9": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "16:9"
+          }
+        }
+      }
+    },
+    "3:2": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3:2"
+          }
+        }
+      }
+    },
+    "4:3": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4:3"
+          }
+        }
+      }
+    },
+    "In „%@“ ließ sich nichts legen. Die Dateien sind unter „Fotos“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing could be added to “%@”. The files are under “Photos”."
+          }
+        }
+      }
+    },
+    "Bei %lld Dateien ließ sich der Aufnahmeort nicht sicher entfernen. Sie kommen nicht in das geteilte Album.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Bei %lld Datei ließ sich der Aufnahmeort nicht sicher entfernen. Sie kommt nicht in das geteilte Album."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Bei %lld Dateien ließ sich der Aufnahmeort nicht sicher entfernen. Sie kommen nicht in das geteilte Album."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The location could not be removed safely from %lld file. It does not go into the shared album."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The location could not be removed safely from %lld files. They do not go into the shared album."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Belichtung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exposure"
+          }
+        }
+      }
+    },
+    "Bewegung behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Motion"
+          }
+        }
+      }
+    },
+    "Bild aus dem Film": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame from the Film"
+          }
+        }
+      }
+    },
+    "Bild in Fotos gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame saved to Photos"
+          }
+        }
+      }
+    },
+    "Bild sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Frame"
+          }
+        }
+      }
+    },
+    "Das Bild kommt aus dem Film. Es ist kleiner als das Foto der Kamera und wird ohne Bewegung gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This frame comes from the film. It is smaller than the camera photo and is saved without motion."
+          }
+        }
+      }
+    },
+    "Der kurze Film dieses Live Photos kommt nicht in die neue Fassung, denn darin wäre alles zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The short film of this Live Photo is left out of the new version, because everything would be visible in it."
+          }
+        }
+      }
+    },
+    "Der Rest wartet, weil auf diesem Gerät zu wenig Speicher frei ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The rest is waiting because this device has too little free storage."
+          }
+        }
+      }
+    },
+    "Die bearbeitete Fassung bleibt 30 Tage im Papierkorb der Sicherung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The edited version stays in the trash of your backup for 30 days."
+          }
+        }
+      }
+    },
+    "Die Bearbeitung ließ sich nicht fertigstellen. Dein Original ist unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The edit could not be finished. Your original is unchanged."
+          }
+        }
+      }
+    },
+    "Dieses Format lässt sich hier nicht bearbeiten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This format cannot be edited here."
+          }
+        }
+      }
+    },
+    "Drehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotate"
+          }
+        }
+      }
+    },
+    "Dynamik": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrance"
+          }
+        }
+      }
+    },
+    "Einstellungen eingesetzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edits Pasted"
+          }
+        }
+      }
+    },
+    "Einstellungen einsetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste Edits"
+          }
+        }
+      }
+    },
+    "Einstellungen kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Edits"
+          }
+        }
+      }
+    },
+    "Ende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End"
+          }
+        }
+      }
+    },
+    "Fest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solid"
+          }
+        }
+      }
+    },
+    "Fläche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Area"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aspect Ratio"
+          }
+        }
+      }
+    },
+    "Foto der Kamera": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera photo"
+          }
+        }
+      }
+    },
+    "Fotos werden bearbeitet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editing photos"
+          }
+        }
+      }
+    },
+    "Frei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        }
+      }
+    },
+    "geändert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed"
+          }
+        }
+      }
+    },
+    "Gerade": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straighten"
+          }
+        }
+      }
+    },
+    "Gerade richten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straighten"
+          }
+        }
+      }
+    },
+    "Gesichert. Die neue Fassung wird hochgeladen, sobald du wieder Internet hast.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved. The new version is uploaded as soon as you are online again."
+          }
+        }
+      }
+    },
+    "Gesichter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faces"
+          }
+        }
+      }
+    },
+    "Geteilte Dateien warten, bis du der App in den Einstellungen Zugriff auf deine Fotos gibst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared files wait until you give the app access to your photos in Settings."
+          }
+        }
+      }
+    },
+    "Größe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size"
+          }
+        }
+      }
+    },
+    "Größer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Larger"
+          }
+        }
+      }
+    },
+    "Helligkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness"
+          }
+        }
+      }
+    },
+    "Hintergrund": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background"
+          }
+        }
+      }
+    },
+    "Hoch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portrait"
+          }
+        }
+      }
+    },
+    "Horizont %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horizon %@"
+          }
+        }
+      }
+    },
+    "In Alben noch die alte Fassung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albums Still Show the Old Version"
+          }
+        }
+      }
+    },
+    "In einer anderen App bearbeitet. Du machst mit dieser Fassung weiter, das Original bleibt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edited in another app. You continue with that version, the original stays."
+          }
+        }
+      }
+    },
+    "Kein weiteres Gesicht gefunden. Setze selbst eine Fläche darauf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No further face found. Add an area yourself."
+          }
+        }
+      }
+    },
+    "Klarheit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definition"
+          }
+        }
+      }
+    },
+    "Kleiner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaller"
+          }
+        }
+      }
+    },
+    "Kontrast": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrast"
+          }
+        }
+      }
+    },
+    "Kürzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trim"
+          }
+        }
+      }
+    },
+    "Licht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        }
+      }
+    },
+    "Licht und Farbe kopiert. Wähle in der Übersicht andere Fotos aus, um sie dort einzusetzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light and color copied. Select other photos in the overview to paste them there."
+          }
+        }
+      }
+    },
+    "Lichter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlights"
+          }
+        }
+      }
+    },
+    "Linker Rand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left edge"
+          }
+        }
+      }
+    },
+    "Live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        }
+      }
+    },
+    "Marker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marker"
+          }
+        }
+      }
+    },
+    "Nach links": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move left"
+          }
+        }
+      }
+    },
+    "Nach oben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up"
+          }
+        }
+      }
+    },
+    "Nach rechts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move right"
+          }
+        }
+      }
+    },
+    "Nach unten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move down"
+          }
+        }
+      }
+    },
+    "Oberer Rand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top edge"
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
+          }
+        }
+      }
+    },
+    "Original wird geladen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading the original"
+          }
+        }
+      }
+    },
+    "Quadrat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Square"
+          }
+        }
+      }
+    },
+    "Quer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Landscape"
+          }
+        }
+      }
+    },
+    "Radierer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eraser"
+          }
+        }
+      }
+    },
+    "Rauschen mindern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noise Reduction"
+          }
+        }
+      }
+    },
+    "Rechter Rand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right edge"
+          }
+        }
+      }
+    },
+    "Sättigung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saturation"
+          }
+        }
+      }
+    },
+    "Schärfe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharpness"
+          }
+        }
+      }
+    },
+    "Schwarz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Black"
+          }
+        }
+      }
+    },
+    "Schwarzpunkt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Black Point"
+          }
+        }
+      }
+    },
+    "Schwarzweiß": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Black and White"
+          }
+        }
+      }
+    },
+    "Senkrecht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vertical"
+          }
+        }
+      }
+    },
+    "Spiegeln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flip"
+          }
+        }
+      }
+    },
+    "Stelle im Film": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position in the film"
+          }
+        }
+      }
+    },
+    "Stift": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pen"
+          }
+        }
+      }
+    },
+    "Strichstärke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Line Width"
+          }
+        }
+      }
+    },
+    "Text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        }
+      }
+    },
+    "Text ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Text"
+          }
+        }
+      }
+    },
+    "Text hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Text"
+          }
+        }
+      }
+    },
+    "Text im Bild kopieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Text in Photo"
+          }
+        }
+      }
+    },
+    "Tiefen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shadows"
+          }
+        }
+      }
+    },
+    "Ton an": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound on"
+          }
+        }
+      }
+    },
+    "Ton aus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound off"
+          }
+        }
+      }
+    },
+    "Tönung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tint"
+          }
+        }
+      }
+    },
+    "Unterer Rand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom edge"
+          }
+        }
+      }
+    },
+    "Verdecken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cover"
+          }
+        }
+      }
+    },
+    "Verdeckte Stelle %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Covered area %lld"
+          }
+        }
+      }
+    },
+    "Verpixelt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pixelated"
+          }
+        }
+      }
+    },
+    "Verpixeltes lässt sich manchmal erraten. Für Kennzeichen, Namen und Zahlen ist eine feste Fläche sicherer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pixelated areas can sometimes be guessed. A solid area is safer for license plates, names and numbers."
+          }
+        }
+      }
+    },
+    "Verwerfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "Vignette": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vignette"
+          }
+        }
+      }
+    },
+    "Vorher": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before"
+          }
+        }
+      }
+    },
+    "Vorher zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Before"
+          }
+        }
+      }
+    },
+    "Waagrecht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horizontal"
+          }
+        }
+      }
+    },
+    "Wärme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warmth"
+          }
+        }
+      }
+    },
+    "Was verdeckt ist, fehlt in der neuen Fassung wirklich. Geteilt wird nur sie. Dein Original bleibt unverdeckt in deiner Mediathek und in deiner Sicherung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is covered is really gone from the new version. Only that version is shared. Your original stays uncovered in your library and in your backup."
+          }
+        }
+      }
+    },
+    "Weiß": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "White"
+          }
+        }
+      }
+    },
+    "Weiter bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Editing"
+          }
+        }
+      }
+    },
+    "Werkzeuge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tools"
+          }
+        }
+      }
+    },
+    "Wiederholen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redo"
+          }
+        }
+      }
+    },
+    "Wird gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        }
+      }
+    },
+    "Zeichenfläche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drawing area"
+          }
+        }
+      }
+    },
+    "Zeichnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draw"
+          }
+        }
+      }
+    },
+    "Zum Original zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert to Original"
+          }
+        }
+      }
+    },
+    "Zum Original zurück?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert to Original?"
+          }
+        }
+      }
+    },
+    "Zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        }
+      }
+    },
+    "Zuschneiden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crop"
+          }
+        }
+      }
+    },
+    "1 Foto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 photo."
+          }
+        }
+      }
+    },
+    "Alle Gesichter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Faces"
+          }
+        }
+      }
+    },
+    "Alle Gesichtsdaten löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete All Face Data"
+          }
+        }
+      }
+    },
+    "Alle Gesichtsdaten löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all face data?"
+          }
+        }
+      }
+    },
+    "Alle haben einen Namen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone Has a Name"
+          }
+        }
+      }
+    },
+    "Alle wieder dazu": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include All Again"
+          }
+        }
+      }
+    },
+    "Andere Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone Else"
+          }
+        }
+      }
+    },
+    "Anderer Name": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another Name"
+          }
+        }
+      }
+    },
+    "Auf diesem Foto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In This Photo"
+          }
+        }
+      }
+    },
+    "Auf einem anderen Gerät schon geändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already changed on another device."
+          }
+        }
+      }
+    },
+    "Ausblenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide"
+          }
+        }
+      }
+    },
+    "Ausgeblendet. Du findest die Gruppe unter „Ausgeblendete“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden. You can find the group under “Hidden People”."
+          }
+        }
+      }
+    },
+    "Ausgeblendete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden People"
+          }
+        }
+      }
+    },
+    "Außer dieser Person hat noch niemand einen Namen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody else has a name yet."
+          }
+        }
+      }
+    },
+    "Behalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep"
+          }
+        }
+      }
+    },
+    "Beide heißen dann %@. Zusammen %lld Fotos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both will be called %1$@. Together: %2$lld photos."
+          }
+        }
+      }
+    },
+    "Dafür brauchst du die Sicherung. Dort liegen die Namen verschlüsselt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You need the backup for this. The names are kept there, encrypted."
+          }
+        }
+      }
+    },
+    "Damit es Gesichter vergleichen kann, merkt es sich deren Merkmale. Das sind biometrische Daten. Erkannt wird nur auf diesem Gerät. Merkmale und Namen werden verschlüsselt gesichert, damit deine anderen Geräte sie auch haben. Der Server kann sie nicht lesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To compare faces, it remembers their features. This is biometric data. Faces are only recognized on this device. Features and names are backed up encrypted, so that your other devices have them too. The server can’t read them."
+          }
+        }
+      }
+    },
+    "Dein iPhone sucht Gesichter und legt ähnliche zusammen. Die Namen gibst du ihnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iPhone looks for faces and puts similar ones together. You give them their names."
+          }
+        }
+      }
+    },
+    "Dieselbe Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same Person"
+          }
+        }
+      }
+    },
+    "Diesen Namen gibt es schon. Ist das dieselbe Person?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This name already exists. Is it the same person?"
+          }
+        }
+      }
+    },
+    "Dieses Bild von %@ passt oft nicht. Nicht mehr zum Vergleichen nehmen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This picture of %@ is often wrong. Stop using it for comparing?"
+          }
+        }
+      }
+    },
+    "Dieses Bild wird nicht mehr zum Vergleichen genommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This picture is no longer used for comparing."
+          }
+        }
+      }
+    },
+    "Doch benennen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name After All"
+          }
+        }
+      }
+    },
+    "Du kannst es jederzeit ausschalten und alles wieder löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can switch it off and delete everything at any time."
+          }
+        }
+      }
+    },
+    "Fertig für heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done for Today"
+          }
+        }
+      }
+    },
+    "Foto zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Photo"
+          }
+        }
+      }
+    },
+    "Gerade ist kein Foto von dieser Person zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no photo of this person to show right now."
+          }
+        }
+      }
+    },
+    "Gesicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face"
+          }
+        }
+      }
+    },
+    "Gesicht vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face from %@"
+          }
+        }
+      }
+    },
+    "Gesichter erkennen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognize Faces"
+          }
+        }
+      }
+    },
+    "Gesichter werden gesucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for Faces"
+          }
+        }
+      }
+    },
+    "Gesichter werden jetzt gesucht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now looking for faces."
+          }
+        }
+      }
+    },
+    "Gruppen entstehen, sobald jemand auf mehreren Fotos gut zu sehen ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groups appear once someone can be seen well in several photos."
+          }
+        }
+      }
+    },
+    "In „%@“ umbenennen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename to “%@”"
+          }
+        }
+      }
+    },
+    "Jetzt ansehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look Now"
+          }
+        }
+      }
+    },
+    "Keine Gesichter gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Faces Found"
+          }
+        }
+      }
+    },
+    "Kenne ich nicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I Don’t Know Them"
+          }
+        }
+      }
+    },
+    "Letzte Antwort zurücknehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take back the last answer"
+          }
+        }
+      }
+    },
+    "Mit %@ zusammengeführt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged with %@"
+          }
+        }
+      }
+    },
+    "Mit anderer Person zusammenführen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge with Another Person"
+          }
+        }
+      }
+    },
+    "Name eingeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter Name"
+          }
+        }
+      }
+    },
+    "Neues Profilbild": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New profile picture"
+          }
+        }
+      }
+    },
+    "Nicht %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not %@"
+          }
+        }
+      }
+    },
+    "Nicht mehr nehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Using It"
+          }
+        }
+      }
+    },
+    "Niemand ist ausgeblendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody Is Hidden"
+          }
+        }
+      }
+    },
+    "Nur auf diesem Gerät. Ist es aus, bleiben Namen und Gruppen. Neue Fotos werden nicht durchgesehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only on this device. When it is off, names and groups stay. New photos are not looked at."
+          }
+        }
+      }
+    },
+    "Nur einmal Gesehene ansehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show People Seen Only Once"
+          }
+        }
+      }
+    },
+    "Oft zusammen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Often Together"
+          }
+        }
+      }
+    },
+    "Oft zusammen mit %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Often together with %@"
+          }
+        }
+      }
+    },
+    "Schlechtes Vergleichsbild": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poor Picture for Comparing"
+          }
+        }
+      }
+    },
+    "Sehr wahrscheinlich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Very likely"
+          }
+        }
+      }
+    },
+    "Sobald jemand auf mehreren Fotos ist, fragen wir hier nach dem Namen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once someone is in several photos, we ask for the name here."
+          }
+        }
+      }
+    },
+    "Sobald jemand auf mehreren Fotos ist, kannst du hier einen Namen geben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once someone is in several photos, you can name them here."
+          }
+        }
+      }
+    },
+    "Tippe auf Bilder, die nicht passen. Halte eines gedrückt, um das Foto zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap pictures that don’t fit. Hold one to see the photo."
+          }
+        }
+      }
+    },
+    "Unwahrscheinlich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlikely"
+          }
+        }
+      }
+    },
+    "Vergleichsbild zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Picture Compared With"
+          }
+        }
+      }
+    },
+    "Vielleicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maybe"
+          }
+        }
+      }
+    },
+    "Vorschlag schließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss suggestion"
+          }
+        }
+      }
+    },
+    "Wahrscheinlich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likely"
+          }
+        }
+      }
+    },
+    "Welcher Name bleibt?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which name stays?"
+          }
+        }
+      }
+    },
+    "Wen du nicht kennst, legst du beim Benennen hier ab.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you don’t know go here when you name faces."
+          }
+        }
+      }
+    },
+    "Wer ist das?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who Is This?"
+          }
+        }
+      }
+    },
+    "Wer mit wem": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who with Whom"
+          }
+        }
+      }
+    },
+    "Wieder eingeblendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown again"
+          }
+        }
+      }
+    },
+    "Wieder zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Again"
+          }
+        }
+      }
+    },
+    "Zum Teil rückgängig gemacht. Einiges wurde inzwischen anders entschieden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partly undone. Some things have been decided differently since then."
+          }
+        }
+      }
+    },
+    "Zusammenführen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge"
+          }
+        }
+      }
+    },
+    "Zusammengeführt zu %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged into %@"
+          }
+        }
+      }
+    },
+    "%lld von %lld Fotos durchgesehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld photos looked at."
+          }
+        }
+      }
+    },
+    "%lld von %lld Fotos durchgesehen. Ähnliche Gesichter werden gerade zusammengelegt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld photos looked at. Similar faces are being put together."
+          }
+        }
+      }
+    },
+    "%@ ausgeblendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hidden"
+          }
+        }
+      }
+    },
+    "%@ In geteilten Alben ist dann wieder das Original zu sehen. Likes und Kommentare am alten Foto gehen dabei verloren. Wer es schon geladen hat, kann die alte Fassung behalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Shared albums then show the original again. Likes and comments on the old photo are lost. Anyone who has already loaded it may keep the old version."
+          }
+        }
+      }
+    },
+    "diese Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this person"
+          }
+        }
+      }
+    },
+    "„%@“ neu anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add “%@”"
+          }
+        }
+      }
+    },
+    "ausgelassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "left out"
+          }
+        }
+      }
+    },
+    "Alle %lld Fotos sind durchgesehen.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Das eine Foto ist durchgesehen."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Alle %lld Fotos sind durchgesehen."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The one photo has been looked at."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "All %lld photos have been looked at."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Alle %lld Gesichter ansehen": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Das Gesicht ansehen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Alle %lld Gesichter ansehen"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show the face"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show all %lld faces"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Auch in geteilten Alben ersetzen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace in Shared Albums Too?"
+          }
+        }
+      }
+    },
+    "Auf %lld Fotos sind beide zu sehen. Sind es wirklich dieselben?": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auf %lld Foto sind beide zu sehen. Sind es wirklich dieselben?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auf %lld Fotos sind beide zu sehen. Sind es wirklich dieselben?"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Both are in %lld photo. Are they really the same person?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Both are in %lld photos. Are they really the same person?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Dein Foto ist gesichert. In %lld Alben ist noch die Fassung von vorher zu sehen. Sie wird ausgetauscht, sobald die neue in deiner Sicherung ist. Likes und Kommentare am alten Foto gehen dabei verloren. Wer es schon geladen hat, kann die alte Fassung behalten.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Dein Foto ist gesichert. In einem Album ist noch die Fassung von vorher zu sehen. Sie wird ausgetauscht, sobald die neue in deiner Sicherung ist. Likes und Kommentare am alten Foto gehen dabei verloren. Wer es schon geladen hat, kann die alte Fassung behalten."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Dein Foto ist gesichert. In %lld Alben ist noch die Fassung von vorher zu sehen. Sie wird ausgetauscht, sobald die neue in deiner Sicherung ist. Likes und Kommentare am alten Foto gehen dabei verloren. Wer es schon geladen hat, kann die alte Fassung behalten."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your photo is saved. One album still shows the version from before. It is replaced as soon as the new one is in your backup. Likes and comments on the old photo are lost. Anyone who has already loaded it may keep the old version."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your photo is saved. %lld albums still show the version from before. It is replaced as soon as the new one is in your backup. Likes and comments on the old photo are lost. Anyone who has already loaded it may keep the old version."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Dein Foto ist in %lld geteilten Alben. Likes und Kommentare am alten Foto gehen dabei verloren. Wer es schon geladen hat, kann die alte Fassung behalten.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Dein Foto ist in einem geteilten Album. Likes und Kommentare am alten Foto gehen dabei verloren. Wer es schon geladen hat, kann die alte Fassung behalten."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Dein Foto ist in %lld geteilten Alben. Likes und Kommentare am alten Foto gehen dabei verloren. Wer es schon geladen hat, kann die alte Fassung behalten."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your photo is in a shared album. Likes and comments on the old photo are lost. Anyone who has already loaded it may keep the old version."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Your photo is in %lld shared albums. Likes and comments on the old photo are lost. Anyone who has already loaded it may keep the old version."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Die früheren Einstellungen lassen sich gerade nicht öffnen. Du machst mit dieser Fassung weiter, sie bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The earlier settings cannot be opened right now. You continue with this version, and it is kept."
+          }
+        }
+      }
+    },
+    "Die neue Fassung ist ein Foto ohne Bewegung. Das Live Photo bleibt in deiner Sicherung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new version is a photo without motion. The Live Photo stays in your backup."
+          }
+        }
+      }
+    },
+    "Einige dieser Fotos sind in geteilten Alben. Likes und Kommentare am alten Foto gehen dabei verloren. Wer es schon geladen hat, kann die alte Fassung behalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some of these photos are in shared albums. Likes and comments on the old photo are lost. Anyone who has already loaded it may keep the old version."
+          }
+        }
+      }
+    },
+    "Gruppe mit %lld Fotos": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Gruppe mit %lld Foto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Gruppe mit %lld Fotos"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Group with %lld photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Group with %lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Mit dieser Zeichnung sind die Einstellungen zu groß für die Sicherung. Regler und Zeichnung dieser Fassung lassen sich später nicht mehr ändern. Das Original bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With this drawing the settings are too large for the backup. The sliders and the drawing of this version cannot be changed later. The original is kept."
+          }
+        }
+      }
+    },
+    "Sichern und ersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save and Replace"
+          }
+        }
+      }
+    },
+    "Trotzdem sichern?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Anyway?"
+          }
+        }
+      }
+    },
+    "%lld Fotos. Tippe auf ein Bild, das nicht passt.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Foto. Tippe auf ein Bild, das nicht passt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Fotos. Tippe auf ein Bild, das nicht passt."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photo. Tap a picture that doesn’t fit."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos. Tap a picture that doesn’t fit."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld ausgelassen. Danach fragen wir gesondert.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ausgelassen. Danach fragen wir gesondert."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ausgelassen. Danach fragen wir gesondert."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld left out. We’ll ask about it separately."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld left out. We’ll ask about them separately."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Gruppen hast du auf später gelegt.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Gruppe hast du auf später gelegt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Gruppen hast du auf später gelegt."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You left %lld group for later."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You left %lld groups for later."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Fotos zu %@ hinzugefügt": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Foto zu %2$@ hinzugefügt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Fotos zu %2$@ hinzugefügt"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld photo added to %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld photos added to %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@, %lld Fotos": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$lld Foto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$lld Fotos"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$lld photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@, %@, %lld Fotos": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$@, %3$lld Foto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$@, %3$lld Fotos"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$@, %3$lld photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@, %2$@, %3$lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Frühling": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spring"
+          }
+        }
+      }
+    },
+    "Sommer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summer"
+          }
+        }
+      }
+    },
+    "Herbst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autumn"
+          }
+        }
+      }
+    },
+    "Winter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Winter"
+          }
+        }
+      }
+    },
+    "Heiligabend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Christmas Eve"
+          }
+        }
+      }
+    },
+    "Weihnachten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Christmas"
+          }
+        }
+      }
+    },
+    "Silvester": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Year’s Eve"
+          }
+        }
+      }
+    },
+    "Neujahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Year’s Day"
+          }
+        }
+      }
+    },
+    "Ostern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Easter"
+          }
+        }
+      }
+    },
+    "Pfingsten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pentecost"
+          }
+        }
+      }
+    },
+    "Halloween": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halloween"
+          }
+        }
+      }
+    },
+    "Valentinstag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valentine’s Day"
+          }
+        }
+      }
+    },
+    "Nikolaus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "St. Nicholas Day"
+          }
+        }
+      }
+    },
+    "Wochenende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend"
+          }
+        }
+      }
+    },
+    "Bildschirmaufnahmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Recordings"
+          }
+        }
+      }
+    },
+    "Beste Treffer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best Matches"
+          }
+        }
+      }
+    },
+    "Passt zum Teil": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partly Matches"
+          }
+        }
+      }
+    },
+    "%@ in %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in %2$@"
+          }
+        }
+      }
+    },
+    "%@ im Sommer %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in summer %2$@"
+          }
+        }
+      }
+    },
+    "Sommer %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summer %@"
+          }
+        }
+      }
+    },
+    "Entfernt das aus der Suche.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes this from the search."
+          }
+        }
+      }
+    },
+    "Sucht danach.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searches for it."
+          }
+        }
+      }
+    },
+    "Zu „%@“ passt keines deiner Fotos. Das hier passt zum Rest.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None of your photos match “%@”. These match the rest."
+          }
+        }
+      }
+    },
+    "Kein Foto passt zu allem. Diese passen zum Teil.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photo matches everything. These match partly."
+          }
+        }
+      }
+    },
+    "Motive, Orte und Text im Bild werden nicht durchsucht, weil „Inhalte erkennen“ aus ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subjects, places and text in pictures are not searched because “Recognize Contents” is off."
+          }
+        }
+      }
+    },
+    "Damit findest du etwas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These Find Something"
+          }
+        }
+      }
+    },
+    "Bisher sind %lld von %lld Fotos durchgesehen. Vielleicht ist es später dabei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld photos have been looked through so far. It may turn up later."
+          }
+        }
+      }
+    },
+    "Tippe oben etwas weg, dann findest du mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap something above to remove it, then you will find more."
+          }
+        }
+      }
+    },
+    "Versuche es mit weniger oder anderen Wörtern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try fewer or different words."
+          }
+        }
+      }
+    },
+    "Personen benennen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name People"
+          }
+        }
+      }
+    },
+    "Ist das auch %@?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is This %@ Too?"
+          }
+        }
+      }
+    },
+    "Nichts mehr gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing More Found"
+          }
+        }
+      }
+    },
+    "Kein anderes Gesicht sieht %@ ähnlich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No other face looks like %@."
+          }
+        }
+      }
+    },
+    "So ähnlich ist kein Gesicht. Schiebe den Regler nach rechts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No face is that similar. Move the slider to the right."
+          }
+        }
+      }
+    },
+    "Tippe auf ein Bild, das nicht %@ ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a picture that isn’t %@."
+          }
+        }
+      }
+    },
+    "Nur sehr ähnliche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only very similar"
+          }
+        }
+      }
+    },
+    "Auch weniger ähnliche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Less similar too"
+          }
+        }
+      }
+    },
+    "%lld ausgelassen.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ausgelassen."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ausgelassen."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld left out."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Fotos hinzufügen": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Foto hinzufügen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Fotos hinzufügen"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Add %lld Photo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Add %lld Photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Gesichter": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Gesicht"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Gesichter"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld face"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld faces"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Name geben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Name"
+          }
+        }
+      }
+    },
+    "Name bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Name"
+          }
+        }
+      }
+    },
+    "Profilbild anpassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Profile Picture"
+          }
+        }
+      }
+    },
+    "Name löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Name"
+          }
+        }
+      }
+    },
+    "Person ausblenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Person"
+          }
+        }
+      }
+    },
+    "Name %@ gelöscht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name %@ deleted"
+          }
+        }
+      }
+    },
+    "Für Suche und Stapel, nur auf diesem Gerät. Schlagwörter zu Motiven gibt es nur auf einem echten iPhone, nicht im Simulator.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For search and stacks, only on this device. Keywords for subjects are only available on a real iPhone, not in the simulator."
+          }
+        }
+      }
+    },
+    "Heißt jetzt „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now called “%@”"
+          }
+        }
+      }
+    },
+    "Fotos von %@ ansehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View Photos of %@"
+          }
+        }
+      }
+    },
+    "Das ist jemand anderes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Is Someone Else"
+          }
+        }
+      }
+    },
+    "Das ist nicht %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Is Not %@"
+          }
+        }
+      }
+    },
+    "Weitere Fotos finden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find More Photos"
+          }
+        }
+      }
+    },
+    "In den Papierkorb legen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Trash?"
+          }
+        }
+      }
+    },
+    "In den Papierkorb legen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Trash"
+          }
+        }
+      }
+    },
+    "Im Papierkorb bleibt es 30 Tage und lässt sich wiederherstellen. Danach ist es endgültig gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It stays in the trash for 30 days and can be restored. After that it is deleted for good."
+          }
+        }
+      }
+    },
+    "Für Suche und Stapel, nur auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For search and stacks, only on this device."
+          }
+        }
+      }
+    },
+    "„Inhalte erkennen“ ausschalten?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn Off “Recognize Contents”?"
+          }
+        }
+      }
+    },
+    "Deine Fotos bleiben. Gelöscht wird, was die App über sie herausgefunden hat: Motive, Orte und Text im Bild und welche Bilder unscharf sind. Stapel lösen sich auf, auch deine Auswahl darin geht verloren. Nach dem Einschalten werden alle Fotos neu durchgesehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your photos stay. What gets deleted is what the app has found out about them: subjects, places and text in pictures, and which pictures are blurred. Stacks are taken apart, and what you chose in them is lost. When you turn it on again, all photos are looked through anew."
+          }
+        }
+      }
+    },
+    "Kein Foto passt genau. Diese sehen ähnlich aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photo fits exactly. These look similar."
+          }
+        }
+      }
+    },
+    "Personen in deinen Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People in Your Photos"
+          }
+        }
+      }
+    },
+    "Alle Personen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All people"
+          }
+        }
+      }
+    },
+    "Kommen neue Personen dazu, fragen wir wieder.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We’ll ask again when there are new people."
+          }
+        }
+      }
+    },
+    "Karte: %lld Personen, %lld Kreise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map: %1$lld people, %2$lld circles"
+          }
+        }
+      }
+    },
+    "Name löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Name?"
+          }
+        }
+      }
+    },
+    "Person ausblenden?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Person?"
+          }
+        }
+      }
+    },
+    "Die Fotos von %@ bleiben. Du kannst später wieder einen Namen geben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photos of %@ stay. You can add a name again later."
+          }
+        }
+      }
+    },
+    "Die Fotos bleiben. Unter „Personen“ findest du ganz unten „Ausgeblendete“, dort kannst du die Person wieder zeigen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photos stay. At the very bottom of “People” you find “Hidden People”, where you can show the person again."
+          }
+        }
+      }
+    },
+    "Ist das dieselbe Person?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is this the same person?"
+          }
+        }
+      }
+    },
+    "Dann stehen die Fotos von beiden unter „%@“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photos of both are then listed under “%@”."
+          }
+        }
+      }
+    },
+    "Diese Person gibt es nicht mehr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Person Is No Longer Here"
+          }
+        }
+      }
+    },
+    "Vielleicht wurde sie auf einem anderen Gerät geändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perhaps somebody changed it on another device."
+          }
+        }
+      }
+    },
+    "Letzte Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last person"
+          }
+        }
+      }
+    },
+    "Noch %lld Personen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld people left"
+          }
+        }
+      }
+    },
+    "Personen finden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find People"
+          }
+        }
+      }
+    },
+    "Fotos und Sicherung werden verglichen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparing photos and backup."
+          }
+        }
+      }
+    },
+    "Gerade werden %@ gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending %@ right now."
+          }
+        }
+      }
+    },
+    "Geht auch nach dem Verlassen weiter.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continues after you leave the app."
+          }
+        }
+      }
+    },
+    "Keine Verbindung. Geht von selbst weiter.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No connection. Continues by itself."
+          }
+        }
+      }
+    },
+    "Wartet auf WLAN.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Wi-Fi."
+          }
+        }
+      }
+    },
+    "Der Datensparmodus ist an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low Data Mode is on."
+          }
+        }
+      }
+    },
+    "Stromsparmodus ist an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low Power Mode is on."
+          }
+        }
+      }
+    },
+    "Der Server braucht eine Pause bis %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server needs a break until %@."
+          }
+        }
+      }
+    },
+    "Der Server braucht eine kurze Pause.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server needs a short break."
+          }
+        }
+      }
+    },
+    "Nächster Versuch um %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next try at %@."
+          }
+        }
+      }
+    },
+    "Zuletzt %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last synced %@"
+          }
+        }
+      }
+    },
+    "%lld Fotos nur auf diesem Gerät": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Foto nur auf diesem Gerät"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Fotos nur auf diesem Gerät"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photo only on this device"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld photos only on this device"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Leer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty"
+          }
+        }
+      }
+    },
+    "Der Datensparmodus ist an. Danach geht es weiter.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low Data Mode is on. It continues afterwards."
+          }
+        }
+      }
+    },
+    "Welche Alben gesperrt waren, lässt sich auf diesem Gerät nicht mehr lesen. Das kommt vor, wenn es aus einem Backup wiederhergestellt wurde. Öffnest du die App, sind die Fotos aus diesen Alben wieder überall zu sehen. Du kannst die Alben danach neu sperren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device can no longer read which albums were locked. That happens when it was restored from a backup. If you open the app, the photos in those albums can be seen everywhere again. You can lock the albums again afterwards."
+          }
+        }
+      }
+    },
+    "Ohne diese Sperren öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Without These Locks"
+          }
+        }
+      }
+    },
+    "Hier sind noch Änderungen offen, die nicht gesichert sind. Entsperre, um sie zu sichern oder zu verwerfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are changes here that are not saved yet. Unlock to save or discard them."
+          }
+        }
+      }
+    },
+    "Fotos, die andere mit dir teilen, werden nicht durchsucht. Gesperrte Fotos werden nicht durchsucht und nicht gezeigt. Merkmale, die schon vor dem Sperren gefunden wurden, bleiben verschlüsselt gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos that others share with you are not searched. Locked photos are neither searched nor shown. Face features that were found before locking stay stored, encrypted."
+          }
+        }
+      }
+    },
+    "Alle Merkmale, Namen und Gruppen werden gelöscht, auch die von gesperrten Fotos. Deine anderen Geräte löschen sie, sobald sie sich wieder mit dem Server abgleichen. Die Suche nach Gesichtern ist dann überall aus. Deine Fotos bleiben. Das lässt sich nicht rückgängig machen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All face features, names and groups are deleted, including those from locked photos. Your other devices delete them as soon as they sync with the server again. The search for faces is then off everywhere. Your photos stay. This can’t be undone."
+          }
+        }
+      }
+    },
+    "Ohne Sperre sichern?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Without a Lock?"
+          }
+        }
+      }
+    },
+    "Das neue Foto ist nicht gesperrt. Es liegt danach in der Mediathek dieses Geräts und ist auch in Apples Fotos-App zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new photo is not locked. It will be in the library of this device and can also be seen in Apple’s Photos app."
+          }
+        }
+      }
+    },
+    "Die neuen Fotos sind nicht gesperrt. Sie liegen danach in der Mediathek dieses Geräts und sind auch in Apples Fotos-App zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new photos are not locked. They will be in the library of this device and can also be seen in Apple’s Photos app."
+          }
+        }
+      }
+    },
+    "Damit endet auch die Sperre. Die Fotos bleiben und sind danach wieder überall in der App zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This also ends the lock. The photos stay and can be seen everywhere in the app again."
+          }
+        }
+      }
+    },
+    "Von diesem Gerät gelöscht. In der Sicherung bleibt alles.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted from this device. Everything stays in the backup."
           }
         }
       }

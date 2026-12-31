@@ -1,29 +1,22 @@
 //! Favourites, archive, stacks, people, settings, comments and likes. Every change is
 //! written locally first, so it also works offline. `Session::sync` sends it later.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 use photo_core::Context;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde_json::{Map, Value, json};
-use sha2::{Digest, Sha256};
 
 use crate::{
     ClientError, Result, Session,
     albums::parse_ids,
-    db,
-    encoding::{Id, from_base64, now_ms, to_base64},
+    encoding::{Id, now_ms},
+    faces,
     model::{self, Document},
     sync::{PRIVATE, store_record},
     timeline,
-    types::{
-        AutoShare, Comment, DetectedFace, Face, FaceBox, FaceChange, FaceRef, Like, Person,
-        Setting, Stack, StackSource,
-    },
+    types::{AutoShare, Comment, Like, Setting, Stack, StackSource},
 };
-
-const MAX_FACES: usize = 500;
-const MAX_EMBEDDING: usize = 2048;
 
 pub(crate) fn flag(value: &Value, field: &str) -> bool {
     inner(value, field)
@@ -31,38 +24,43 @@ pub(crate) fn flag(value: &Value, field: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn inner<'a>(value: &'a Value, field: &str) -> Option<&'a Value> {
+pub(crate) fn inner<'a>(value: &'a Value, field: &str) -> Option<&'a Value> {
     value.get(field)?.get("value")
 }
 
-fn inner_str<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
+pub(crate) fn inner_str<'a>(value: &'a Value, field: &str) -> Option<&'a str> {
     inner(value, field)?.as_str()
 }
 
-/// `{value, at}` that is newer than the one it replaces, even if this device's clock is behind.
-fn stamped(old: Option<&Value>, value: impl Into<Value>) -> Value {
+/// Later than all of these `{value, at}`, even if this device's clock is behind.
+pub(crate) fn after<'a>(old: impl IntoIterator<Item = Option<&'a Value>>) -> i64 {
     let now = now_ms();
-    let before = old
-        .and_then(|old| old.get("at"))
-        .and_then(Value::as_i64)
-        .filter(|at| *at < now + 24 * 60 * 60 * 1000);
-    let at = before.map_or(now, |before| now.max(before + 1));
-    json!({"value": value.into(), "at": at})
+    old.into_iter()
+        .filter_map(|old| old?.get("at")?.as_i64())
+        .filter(|at| *at < now + 24 * 60 * 60 * 1000)
+        .fold(now, |now, before| now.max(before + 1))
 }
 
-fn set_stamped(map: &mut Map<String, Value>, field: &str, value: impl Into<Value>) {
+fn stamped(old: Option<&Value>, value: impl Into<Value>) -> Value {
+    json!({"value": value.into(), "at": after([old])})
+}
+
+pub(crate) fn set_stamped(map: &mut Map<String, Value>, field: &str, value: impl Into<Value>) {
     let new = stamped(map.get(field), value);
     map.insert(field.to_owned(), new);
 }
 
-fn object<'a>(map: &'a mut Map<String, Value>, field: &str) -> Result<&'a mut Map<String, Value>> {
+pub(crate) fn object<'a>(
+    map: &'a mut Map<String, Value>,
+    field: &str,
+) -> Result<&'a mut Map<String, Value>> {
     map.entry(field)
         .or_insert_with(|| Value::Object(Map::new()))
         .as_object_mut()
         .ok_or_else(|| ClientError::invalid(field))
 }
 
-fn find(c: &Connection, album: Id, id: Id) -> Result<Option<Value>> {
+pub(crate) fn find(c: &Connection, album: Id, id: Id) -> Result<Option<Value>> {
     let json: Option<Option<String>> = c
         .prepare_cached("SELECT json FROM records WHERE album_id = ? AND id = ? AND deleted = 0")?
         .query_row([album, id], |row| row.get(0))
@@ -77,7 +75,7 @@ fn find(c: &Connection, album: Id, id: Id) -> Result<Option<Value>> {
     }
 }
 
-fn of_kind(c: &Connection, kind: &str) -> Result<Vec<(Id, Value)>> {
+pub(crate) fn of_kind(c: &Connection, kind: &str) -> Result<Vec<(Id, Value)>> {
     let mut statement = c.prepare_cached(
         "SELECT id, json FROM records WHERE album_id = ? AND kind = ? AND deleted = 0
              AND json IS NOT NULL ORDER BY id",
@@ -136,54 +134,6 @@ pub(crate) fn switched_on(c: &Connection, kind: &str) -> Result<HashSet<Id>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-struct People {
-    all: BTreeMap<Id, Value>,
-}
-
-impl People {
-    fn load(c: &Connection) -> Result<Self> {
-        Ok(Self {
-            all: of_kind(c, "person")?.into_iter().collect(),
-        })
-    }
-
-    /// Follows merges. Two devices may have merged in a circle, then the smallest id wins.
-    fn root(&self, id: Id) -> Id {
-        let mut seen = vec![id];
-        let mut current = id;
-        while let Some(next) = self
-            .all
-            .get(&current)
-            .and_then(|person| inner_str(person, "merged_into"))
-            .and_then(|next| next.parse::<Id>().ok())
-            .filter(|next| self.all.contains_key(next))
-        {
-            if let Some(start) = seen.iter().position(|known| *known == next) {
-                return seen.iter().skip(start).min().copied().unwrap_or(next);
-            }
-            seen.push(next);
-            current = next;
-        }
-        current
-    }
-}
-
-/// The person and everyone merged into it.
-pub(crate) fn merged_ids(c: &Connection, person: Id) -> Result<Vec<Id>> {
-    let people = People::load(c)?;
-    let root = people.root(person);
-    let mut ids: Vec<Id> = people
-        .all
-        .keys()
-        .copied()
-        .filter(|id| people.root(*id) == root)
-        .collect();
-    if ids.is_empty() {
-        ids.push(person);
-    }
-    Ok(ids)
-}
-
 impl Session {
     pub(crate) fn derived_id(&self, kind: &str, targets: &[&[u8]]) -> Result<Id> {
         let context = match targets {
@@ -214,6 +164,9 @@ impl Session {
         };
         document.check_writable()?;
         edit(&mut document.0)?;
+        if album == PRIVATE && faces::KINDS.contains(&kind) {
+            document.set("generation", faces::generation(t)?);
+        }
         let value = Value::from(document.0);
         // The box around it and base64 must also fit into the limit of 256 KiB.
         if value.to_string().len() > 250 * 1024 {
@@ -385,305 +338,6 @@ impl Session {
     pub fn restore_stack(&self, stack_id: &str) -> Result<()> {
         self.edit_existing(stack_id, "stack", |map| {
             set_stamped(map, "dissolved", false);
-            Ok(())
-        })
-    }
-
-    /// Without those that were merged into others. Most photos first.
-    pub fn people(&self) -> Result<Vec<Person>> {
-        self.db.read(|c| {
-            let people = People::load(c)?;
-            let mut files: HashMap<Id, HashSet<Id>> = HashMap::new();
-            let mut statement = c.prepare_cached(
-                "SELECT DISTINCT person, file_id FROM faces JOIN files ON id = file_id
-                 WHERE person IS NOT NULL AND bad = 0 AND trashed_at IS NULL",
-            )?;
-            let rows =
-                statement.query_map([], |row| Ok((row.get::<_, Id>(0)?, row.get::<_, Id>(1)?)))?;
-            for row in rows {
-                let (person, file) = row?;
-                files.entry(people.root(person)).or_default().insert(file);
-            }
-            let mut result: Vec<Person> = people
-                .all
-                .iter()
-                .filter(|(id, _)| people.root(**id) == **id)
-                .map(|(id, value)| Person {
-                    id: id.to_string(),
-                    name: inner_str(value, "name")
-                        .map(|name| model::clean(name, 200))
-                        .filter(|name| !name.is_empty()),
-                    is_ignored: inner_str(value, "state") == Some("ignored"),
-                    cover: inner(value, "cover").and_then(|cover| {
-                        Some(FaceRef {
-                            file_id: cover
-                                .get("file_id")?
-                                .as_str()?
-                                .parse::<Id>()
-                                .ok()?
-                                .to_string(),
-                            face_id: model::clean(cover.get("face_id")?.as_str()?, 64),
-                        })
-                    }),
-                    file_count: files
-                        .get(id)
-                        .and_then(|files| u32::try_from(files.len()).ok())
-                        .unwrap_or(0),
-                })
-                .collect();
-            result.sort_by(|a, b| b.file_count.cmp(&a.file_count).then(a.id.cmp(&b.id)));
-            Ok(result)
-        })
-    }
-
-    pub fn create_person(&self, name: Option<&str>) -> Result<String> {
-        let name = name
-            .map(|name| model::check_text("name", name, 200))
-            .transpose()?;
-        let id = Id::random()?;
-        self.db.write(|t| {
-            self.edit_record(t, PRIVATE, id, "person", |map| {
-                set_stamped(map, "state", "visible");
-                if let Some(name) = name {
-                    set_stamped(map, "name", name);
-                }
-                Ok(())
-            })
-        })?;
-        Ok(id.to_string())
-    }
-
-    /// An empty name makes the person unnamed again.
-    pub fn rename_person(&self, person_id: &str, name: &str) -> Result<()> {
-        let name = model::check_text("name", name, 200)?;
-        self.edit_existing(person_id, "person", |map| {
-            set_stamped(map, "name", name);
-            Ok(())
-        })
-    }
-
-    pub fn set_person_ignored(&self, person_id: &str, is_ignored: bool) -> Result<()> {
-        let state = if is_ignored { "ignored" } else { "visible" };
-        self.edit_existing(person_id, "person", |map| {
-            set_stamped(map, "state", state);
-            Ok(())
-        })
-    }
-
-    pub fn set_person_cover(&self, person_id: &str, cover: &FaceRef) -> Result<()> {
-        let file = Id::parse(&cover.file_id)?;
-        let value = json!({"file_id": file.to_string(), "face_id": cover.face_id});
-        self.edit_existing(person_id, "person", |map| {
-            set_stamped(map, "cover", value);
-            Ok(())
-        })
-    }
-
-    /// Can be undone with `split_person`, because the faces keep their own person.
-    pub fn merge_people(&self, from_id: &str, into_id: &str) -> Result<()> {
-        let (from, into) = (Id::parse(from_id)?, Id::parse(into_id)?);
-        let root = self.db.read(|c| {
-            let people = People::load(c)?;
-            if !people.all.contains_key(&from) || !people.all.contains_key(&into) {
-                return Err(ClientError::NotFound);
-            }
-            Ok(people.root(into))
-        })?;
-        if from == root {
-            return Err(ClientError::input("into_id"));
-        }
-        self.edit_existing(from_id, "person", |map| {
-            set_stamped(map, "merged_into", root.to_string());
-            Ok(())
-        })
-    }
-
-    pub fn split_person(&self, person_id: &str) -> Result<()> {
-        self.edit_existing(person_id, "person", |map| {
-            set_stamped(map, "merged_into", Value::Null);
-            Ok(())
-        })
-    }
-
-    /// Result of the recognition on this device. Faces found before keep their person.
-    pub fn save_faces(
-        &self,
-        file_id: &str,
-        model_name: &str,
-        faces: &[DetectedFace],
-    ) -> Result<()> {
-        let file = Id::parse(file_id)?;
-        let model_name = model::check_text("model", model_name, 100)?;
-        if faces.len() > MAX_FACES
-            || faces.iter().any(|face| {
-                face.embedding.len() > MAX_EMBEDDING
-                    || !face.score.is_finite()
-                    || face.embedding.iter().any(|number| !number.is_finite())
-                    || !is_box(&face.area)
-            })
-        {
-            return Err(ClientError::input("faces"));
-        }
-        let id = self.derived_id("faces", &[file.bytes()])?;
-        let mut found = Map::new();
-        for face in faces {
-            let area = &face.area;
-            let embedding: Vec<u8> = face
-                .embedding
-                .iter()
-                .flat_map(|number| number.to_le_bytes())
-                .collect();
-            found.insert(
-                face_id(&model_name, area),
-                json!({
-                    "box": [area.x, area.y, area.width, area.height],
-                    "score": face.score,
-                    "embedding": to_base64(&embedding),
-                }),
-            );
-        }
-        let mut new = json!({
-            "v": model::VERSION,
-            "kind": "faces",
-            "file_id": file.to_string(),
-            "model": model_name,
-            "scanned_at": now_ms(),
-        });
-        if let Some(map) = new.as_object_mut() {
-            map.insert("faces".to_owned(), found.clone().into());
-        }
-        self.db.write(|t| {
-            self.edit_record(t, PRIVATE, id, "faces", |map| {
-                if map.contains_key("faces") {
-                    let old = Value::from(map.clone());
-                    new = crate::merge::merge(&old, &new, now_ms());
-                }
-                if let Value::Object(mut merged) = new {
-                    // Faces the same model no longer finds are gone.
-                    if let Some(faces) = merged.get_mut("faces").and_then(Value::as_object_mut) {
-                        faces.retain(|id, _| found.contains_key(id));
-                    }
-                    *map = merged;
-                }
-                Ok(())
-            })
-        })
-    }
-
-    /// Which own photos still have to be scanned with this model, newest first.
-    pub fn files_without_faces(&self, model_name: &str, limit: u32) -> Result<Vec<String>> {
-        self.db.read(|c| {
-            Ok(db::ids(
-                c,
-                "SELECT f.id FROM files f WHERE f.own AND f.video = 0 AND f.trashed_at IS NULL
-                     AND NOT EXISTS (SELECT 1 FROM records r WHERE r.album_id = ?1
-                         AND r.kind = 'faces' AND r.target = f.id AND r.deleted = 0
-                         AND json_extract(r.json, '$.model') = ?2)
-                 ORDER BY f.taken_at DESC LIMIT ?3",
-                params![PRIVATE, model_name, limit],
-            )?
-            .iter()
-            .map(Id::to_string)
-            .collect())
-        })
-    }
-
-    pub fn faces_in_file(&self, file_id: &str) -> Result<Vec<Face>> {
-        let file = Id::parse(file_id)?;
-        self.db.read(|c| {
-            let people = People::load(c)?;
-            let id = self.derived_id("faces", &[file.bytes()])?;
-            Ok(find(c, PRIVATE, id)?
-                .map(|value| read_faces(&value, file, &people))
-                .unwrap_or_default())
-        })
-    }
-
-    /// All faces with their embeddings, for grouping and suggestions on this device.
-    pub fn all_faces(&self) -> Result<Vec<Face>> {
-        self.db.read(|c| {
-            let people = People::load(c)?;
-            let mut statement = c.prepare_cached(
-                "SELECT target, json FROM records JOIN files f ON f.id = target
-                 WHERE album_id = ? AND kind = 'faces' AND deleted = 0 AND f.trashed_at IS NULL",
-            )?;
-            let rows = statement.query_map([PRIVATE], |row| {
-                Ok((row.get::<_, Id>(0)?, row.get::<_, String>(1)?))
-            })?;
-            let mut faces = Vec::new();
-            for row in rows {
-                let (file, json) = row?;
-                if let Ok(value) = serde_json::from_str(&json) {
-                    faces.extend(read_faces(&value, file, &people));
-                }
-            }
-            Ok(faces)
-        })
-    }
-
-    pub fn change_face(&self, face: &FaceRef, change: &FaceChange) -> Result<()> {
-        let file = Id::parse(&face.file_id)?;
-        let id = self.derived_id("faces", &[file.bytes()])?;
-        self.db.write(|t| {
-            if find(t, PRIVATE, id)?.is_none() {
-                return Err(ClientError::NotFound);
-            }
-            self.edit_record(t, PRIVATE, id, "faces", |map| {
-                let entry = object(map, "faces")?
-                    .get_mut(&face.face_id)
-                    .and_then(Value::as_object_mut)
-                    .ok_or(ClientError::NotFound)?;
-                match change {
-                    FaceChange::Assign { person_id, by_user } => {
-                        let person = Id::parse(person_id)?.to_string();
-                        let decided = entry
-                            .get("by_user")
-                            .and_then(|by| by.get("value"))
-                            .and_then(Value::as_bool)
-                            .unwrap_or(false);
-                        // The grouping must not overrule a person.
-                        if decided && !by_user {
-                            return Ok(());
-                        }
-                        set_stamped(entry, "person", person.clone());
-                        set_stamped(entry, "by_user", *by_user);
-                        if *by_user {
-                            let rejected = object(entry, "rejected")?;
-                            if rejected.contains_key(&person) {
-                                set_stamped(rejected, &person, false);
-                            }
-                        }
-                    }
-                    FaceChange::Reject { person_id } => {
-                        let person = Id::parse(person_id)?.to_string();
-                        set_stamped(object(entry, "rejected")?, &person, true);
-                        set_stamped(entry, "person", Value::Null);
-                        set_stamped(entry, "by_user", false);
-                    }
-                    FaceChange::AllowAgain { person_id } => {
-                        let person = Id::parse(person_id)?.to_string();
-                        set_stamped(object(entry, "rejected")?, &person, false);
-                    }
-                    FaceChange::Unassign => {
-                        set_stamped(entry, "person", Value::Null);
-                        set_stamped(entry, "by_user", false);
-                    }
-                    FaceChange::SetBad { is_bad } => set_stamped(entry, "bad", *is_bad),
-                }
-                Ok(())
-            })
-        })
-    }
-
-    /// Deletes everything about faces and people, on all devices after the next sync.
-    pub fn delete_face_data(&self) -> Result<()> {
-        self.db.write(|t| {
-            t.execute(
-                "UPDATE records SET deleted = 1, dirty = dirty + 1, json = NULL, sealed = NULL
-                 WHERE album_id = ? AND kind IN ('faces', 'person', 'auto_share')",
-                [PRIVATE],
-            )?;
-            t.execute("DELETE FROM faces", [])?;
             Ok(())
         })
     }
@@ -964,75 +618,4 @@ fn comment_text(text: &str) -> Result<String> {
         return Err(ClientError::input("text"));
     }
     Ok(text)
-}
-
-fn is_box(area: &FaceBox) -> bool {
-    [area.x, area.y, area.width, area.height]
-        .iter()
-        .all(|number| (0.0..=1.0).contains(number))
-}
-
-/// The same face gets the same id on two devices.
-fn face_id(model_name: &str, area: &FaceBox) -> String {
-    let parts: Vec<String> = [area.x, area.y, area.width, area.height]
-        .iter()
-        .map(|number| format!("{:.0}", number * 1000.0))
-        .collect();
-    let digest = Sha256::new()
-        .chain_update(model_name)
-        .chain_update([0])
-        .chain_update(parts.join(","))
-        .finalize();
-    hex::encode(digest.first_chunk::<8>().map_or(&[][..], |bytes| bytes))
-}
-
-fn read_faces(value: &Value, file: Id, people: &People) -> Vec<Face> {
-    value
-        .get("faces")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flatten()
-        .take(MAX_FACES)
-        .filter_map(|(id, face)| {
-            let numbers: Vec<f64> = face
-                .get("box")?
-                .as_array()?
-                .iter()
-                .filter_map(Value::as_f64)
-                .collect();
-            let [x, y, width, height] = <[f64; 4]>::try_from(numbers).ok()?;
-            let area = FaceBox {
-                x,
-                y,
-                width,
-                height,
-            };
-            let embedding = from_base64(face.get("embedding")?.as_str()?)?;
-            let (numbers, rest) = embedding.as_chunks::<4>();
-            if !is_box(&area) || !rest.is_empty() || numbers.len() > MAX_EMBEDDING {
-                return None;
-            }
-            Some(Face {
-                id: id.clone(),
-                file_id: file.to_string(),
-                area,
-                score: face.get("score")?.as_f64()?,
-                embedding: numbers.iter().map(|n| f32::from_le_bytes(*n)).collect(),
-                person_id: inner_str(face, "person")
-                    .and_then(|person| person.parse().ok())
-                    .map(|person| people.root(person).to_string()),
-                by_user: flag(face, "by_user"),
-                rejected_person_ids: face
-                    .get("rejected")
-                    .and_then(Value::as_object)
-                    .into_iter()
-                    .flatten()
-                    .filter(|(_, state)| state.get("value").and_then(Value::as_bool) == Some(true))
-                    .filter_map(|(person, _)| person.parse::<Id>().ok())
-                    .map(|person| people.root(person).to_string())
-                    .collect(),
-                is_bad: flag(face, "bad"),
-            })
-        })
-        .collect()
 }

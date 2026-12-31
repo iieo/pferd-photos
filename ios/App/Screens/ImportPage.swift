@@ -24,7 +24,7 @@ struct ImportPage: View {
         .fileImporter(isPresented: $choosesFiles, allowedContentTypes: [.folder, .zip], allowsMultipleSelection: true) { result in
             if let urls = try? result.get(), !urls.isEmpty { run.choose(urls) }
         }
-        .confirmationDialog("Import beenden?", isPresented: $asksToEnd, titleVisibility: .visible) {
+        .alert("Import beenden?", isPresented: $asksToEnd) {
             Button("Beenden", role: .destructive) { run.finish() }
             Button("Abbrechen", role: .cancel) {}
         } message: {

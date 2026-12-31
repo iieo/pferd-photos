@@ -5,7 +5,7 @@ import SwiftUI
 /// What can be done with one or several photos. Shared by the grid and the single photo view.
 @Observable
 final class PhotoActions {
-    enum Sheet: Identifiable {
+    enum Panel: Identifiable {
         case share([URL])
         case album([PhotoItem])
         /// Something that needs the password again.
@@ -20,17 +20,17 @@ final class PhotoActions {
         }
     }
 
-    var sheet: Sheet?
+    var panel: Panel?
     var errorMessage: String?
-    private(set) var notice: String?
     /// Set when only some files could be freed from their location, so sharing the rest is a choice.
     var incomplete: ShareExport.Result?
     /// Files that did not get into a shared album.
     var leftOut: Int?
+    /// Makes unlocked photos out of locked ones, as soon as the person agrees.
+    var unlockedCopy: UnlockedCopy?
     private(set) var isPreparing = false
     /// Photos to delete, while the person decides where.
     var deletion: Deletion?
-    @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var onAdded: () -> Void = {}
     @ObservationIgnored private var exportTask: Task<Void, Never>?
     @ObservationIgnored private var isLooking = false
@@ -50,7 +50,7 @@ final class PhotoActions {
                 } else if result.heldBack > 0 {
                     incomplete = result
                 } else {
-                    sheet = .share(result.urls)
+                    panel = .share(result.urls)
                 }
             } catch is CancellationError {
             } catch {
@@ -63,32 +63,23 @@ final class PhotoActions {
 
     func chooseAlbum(for items: [PhotoItem], then done: @escaping () -> Void = {}) {
         onAdded = done
-        sheet = .album(items)
+        panel = .album(items)
     }
 
-    func added(to album: String, _ result: Account.AddResult) {
+    func added(to album: String, _ result: Account.AddResult, undo: Receipts.Undo?) {
         if result.leftOut > 0 { leftOut = result.leftOut }
-        show(result.added == .now ? String(localized: "Zu „\(album)“ hinzugefügt") : String(localized: "Kommt in „\(album)“, sobald das Album wieder Neues annimmt"))
+        show(result.added == .now ? String(localized: "Zu „\(album)“ hinzugefügt") : String(localized: "Kommt in „\(album)“, sobald das Album wieder Neues annimmt"), undo: undo)
         onAdded()
     }
 
-    func show(_ text: String) {
-        notice = text
-        AccessibilityNotification.Announcement(text).post()
-        noticeTask?.cancel()
-        noticeTask = Task {
-            try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled { notice = nil }
-        }
-    }
+    func show(_ text: String, undo: Receipts.Undo? = nil) { Receipts.shared.show(text, undo: undo) }
 
     func toggleFavorite(_ items: [PhotoItem]) {
         let makeFavorite = items.contains { !$0.isFavorite }
-        run {
-            let files = items.compactMap(\.backup?.fileID)
-            if !files.isEmpty { try await Account.shared.setFavorite(files, makeFavorite) }
-            let assets = items.compactMap(\.asset)
-            if !assets.isEmpty { try await LibraryEdits.setFavorite(makeFavorite, for: assets) }
+        run { [self] in
+            let undo = try await Undoing.setFavorite(items, makeFavorite)
+            // For one photo the heart itself shows it and takes it back.
+            if items.count > 1 { show(makeFavorite ? String(localized: "\(items.count) Fotos zu den Favoriten") : String(localized: "\(items.count) Fotos aus den Favoriten"), undo: undo) }
         }
     }
 
@@ -128,23 +119,37 @@ final class PhotoActions {
             sign.cancel()
             (isPreparing, isLooking) = (false, false)
             guard !Task.isCancelled else { return }
-            if Account.shared.isSignedIn { self.deletion = deletion } else { deleteHere(deletion) }
+            if deletion.isOnlyInBackup || Account.shared.isSignedIn { self.deletion = deletion } else { deleteHere(deletion) }
         }
     }
 
+    func trash(_ deletion: Deletion) {
+        run { [self] in
+            let undo = try await Undoing.trash(deletion.files)
+            MemoryPictures.remove(deletion.items)
+            show(String(localized: "In den Papierkorb gelegt"), undo: undo)
+            deletion.done()
+        }
+    }
+
+    /// Only the person can bring something back in the Photos app, no other app may.
+    private func showWhereItIs() { show(String(localized: "Gelöscht. In Apples Fotos-App findest du es noch 30 Tage unter „Zuletzt gelöscht“.")) }
+
     func deleteHere(_ deletion: Deletion) {
-        run {
+        run { [self] in
             guard try await LibraryEdits.delete(deletion.assets) else { return }
             MemoryPictures.remove(deletion.items)
+            if deletion.isOnlyHere || deletion.hasUnsaved { showWhereItIs() } else { show(String(localized: "Von diesem Gerät gelöscht. In der Sicherung bleibt alles.")) }
             deletion.done()
         }
     }
 
     func deleteEverywhere(_ deletion: Deletion) {
         let files = deletion.files
-        run {
+        run { [self] in
             // Cancelling the question of iOS cancels everything.
-            if !deletion.assets.isEmpty { guard try await LibraryEdits.delete(deletion.assets) else { return } }
+            guard try await LibraryEdits.delete(deletion.assets) else { return }
+            showWhereItIs()
             try await Account.shared.trash(files)
             MemoryPictures.remove(deletion.items)
             deletion.done()
@@ -156,9 +161,9 @@ final class PhotoActions {
     func setArchived(_ items: [PhotoItem], _ isArchived: Bool, then done: @escaping () -> Void = {}) {
         let files = items.compactMap(Account.shared.fileID)
         run { [self] in
-            try await Account.shared.setArchived(files, isArchived)
+            let undo = try await Undoing.setArchived(files, isArchived)
             if isArchived { MemoryPictures.remove(items) }
-            show(isArchived ? String(localized: "Ins Archiv gelegt") : String(localized: "Wieder unter „Fotos“"))
+            show(isArchived ? String(localized: "Ins Archiv gelegt") : String(localized: "Wieder unter „Fotos“"), undo: undo)
             done()
         }
     }
@@ -184,6 +189,11 @@ final class PhotoActions {
     func saveToLibrary(_ items: [PhotoItem], then done: @escaping () -> Void = {}) {
         let photos = items.compactMap(\.backup)
         guard !photos.isEmpty else { return }
+        let locked = items.count { $0.backup != nil && $0.isLocked }
+        if locked > 0 { unlockedCopy = UnlockedCopy(count: locked) { [self] in save(photos, then: done) } } else { save(photos, then: done) }
+    }
+
+    private func save(_ photos: [BackupPhoto], then done: @escaping () -> Void) {
         isPreparing = true
         exportTask = Task {
             defer { isPreparing = false }
@@ -205,10 +215,19 @@ final class PhotoActions {
         }
     }
 
+    func removeFromAlbum(_ items: [PhotoItem], _ album: Album, then done: @escaping () -> Void = {}) {
+        run { [self] in
+            let undo = try await Undoing.remove(items, from: album)
+            show(String(localized: "Aus „\(album.title)“ entfernt"), undo: undo)
+            done()
+        }
+    }
+
     func run(_ work: @escaping () async throws -> Void) {
+        Receipts.shared.clear()
         Task {
             do { try await work() } catch ClientError.RecentLoginRequired {
-                sheet = .confirm(then: work)
+                panel = .confirm(then: work)
             } catch {
                 errorMessage = ErrorText.text(error)
             }
@@ -216,9 +235,29 @@ final class PhotoActions {
     }
 }
 
+/// What was agreed to is a new photo, and the lock belongs to the album of the old one.
+struct UnlockedCopy {
+    let count: Int
+    let save: () -> Void
+}
+
+extension PhotoItem {
+    var isLocked: Bool { LockedAlbums.shared.photos.contains(id) }
+}
+
+extension View {
+    func asksForUnlockedCopy(_ copy: Binding<UnlockedCopy?>) -> some View {
+        alert("Ohne Sperre sichern?", isPresented: Binding(get: { copy.wrappedValue != nil }, set: { if !$0 { copy.wrappedValue = nil } }), presenting: copy.wrappedValue) { copy in
+            Button("Sichern", action: copy.save)
+            Button("Abbrechen", role: .cancel) {}
+        } message: { copy in
+            copy.count == 1 ? Text("Das neue Foto ist nicht gesperrt. Es liegt danach in der Mediathek dieses Geräts und ist auch in Apples Fotos-App zu sehen.") : Text("Die neuen Fotos sind nicht gesperrt. Sie liegen danach in der Mediathek dieses Geräts und sind auch in Apples Fotos-App zu sehen.")
+        }
+    }
+}
+
 private struct PhotoActionsModifier: ViewModifier {
     @Bindable var actions: PhotoActions
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -227,17 +266,19 @@ private struct PhotoActionsModifier: ViewModifier {
                 isPresented: Binding(get: { actions.incomplete != nil }, set: { if !$0 { actions.incomplete = nil } }),
                 presenting: actions.incomplete
             ) { result in
-                Button("Übrige teilen") { actions.sheet = .share(result.urls) }
+                Button("Übrige teilen") { actions.panel = .share(result.urls) }
                 Button("Abbrechen", role: .cancel) { ShareExport.removeOldFiles() }
             } message: { result in
                 Text("Bei \(result.heldBack) Dateien ließ sich der Aufnahmeort nicht sicher entfernen. Sie bleiben hier.")
             }
-            .sheet(item: $actions.sheet, onDismiss: ShareExport.removeOldFiles) { sheet in
-                switch sheet {
-                case .share(let urls): ShareSheet(urls: urls).ignoresSafeArea().presentationDetents([.medium, .large])
-                case .album(let items): AlbumPicker(items: items, onAdded: actions.added)
-                case .confirm(let work): ConfirmSheet { actions.run(work) }
-                }
+            .sheet(item: $actions.panel.only { $0.id == "share" }, onDismiss: ShareExport.removeOldFiles) { panel in
+                if case .share(let urls) = panel { ShareSheet(urls: urls).ignoresSafeArea().presentationDetents([.medium, .large]) }
+            }
+            .fullPage(item: $actions.panel.only { $0.id == "album" }) { panel in
+                if case .album(let items) = panel { AlbumPicker(items: items, onAdded: actions.added) }
+            }
+            .card(item: $actions.panel.only { $0.id == "confirm" }) { panel in
+                if case .confirm(let work) = panel { ConfirmCard { actions.run(work) } }
             }
             .alert(
                 "Das hat nicht geklappt",
@@ -249,14 +290,20 @@ private struct PhotoActionsModifier: ViewModifier {
                 isPresented: Binding(get: { actions.leftOut != nil }, set: { if !$0 { actions.leftOut = nil } }),
                 presenting: actions.leftOut
             ) { _ in Button("OK", role: .cancel) {} } message: { Text("Bei \($0) Dateien ließ sich der Aufnahmeort nicht sicher entfernen. Sie kommen nicht in das geteilte Album und bleiben in deiner Sicherung.") }
-            .confirmationDialog(
-                "Wo soll gelöscht werden?",
-                isPresented: Binding(get: { actions.deletion != nil }, set: { if !$0 { actions.deletion = nil } }),
-                titleVisibility: .visible, presenting: actions.deletion
+            .alert(
+                "In den Papierkorb legen?",
+                isPresented: Binding(get: { actions.deletion?.isOnlyInBackup == true }, set: { if !$0 { actions.deletion = nil } }),
+                presenting: actions.deletion
             ) { deletion in
-                if deletion.isOnlyInBackup {
-                    Button("In den Papierkorb legen", role: .destructive) { actions.deleteEverywhere(deletion) }
-                } else if deletion.isOnlyHere {
+                Button("In den Papierkorb legen", role: .destructive) { actions.trash(deletion) }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { _ in Text("Im Papierkorb bleibt es 30 Tage und lässt sich wiederherstellen. Danach ist es endgültig gelöscht.") }
+            .alert(
+                "Wo soll gelöscht werden?",
+                isPresented: Binding(get: { actions.deletion?.isOnlyInBackup == false }, set: { if !$0 { actions.deletion = nil } }),
+                presenting: actions.deletion
+            ) { deletion in
+                if deletion.isOnlyHere {
                     Button("Auf diesem Gerät löschen", role: .destructive) { actions.deleteHere(deletion) }
                 } else {
                     Button("Nur auf diesem Gerät löschen") { actions.deleteHere(deletion) }
@@ -264,9 +311,7 @@ private struct PhotoActionsModifier: ViewModifier {
                 }
                 Button("Abbrechen", role: .cancel) {}
             } message: { deletion in
-                if deletion.isOnlyInBackup {
-                    Text("Nur noch in deiner Sicherung. Dort bleibt es 30 Tage im Papierkorb und ist dann endgültig weg.")
-                } else if deletion.isOnlyHere {
+                if deletion.isOnlyHere {
                     Text("Nicht in deiner Sicherung. Nach 30 Tagen in „Zuletzt gelöscht“ ist es endgültig weg.")
                 } else if deletion.hasUnsaved {
                     Text("Nicht alles davon ist vollständig gesichert. Was in der Sicherung fehlt, ist nach 30 Tagen in „Zuletzt gelöscht“ endgültig weg.")
@@ -274,27 +319,13 @@ private struct PhotoActionsModifier: ViewModifier {
                     Text("In der Sicherung kommt es für 30 Tage in den Papierkorb.")
                 }
             }
-            .overlay(alignment: .bottom) {
-                if let notice = actions.notice {
-                    Text(notice)
-                        .font(.brand(15, .semibold))
-                        .foregroundStyle(Theme.background)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 12)
-                        .background(Theme.ink, in: .rect(cornerRadius: 22))
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 130)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                }
-            }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: actions.notice)
+            .asksForUnlockedCopy($actions.unlockedCopy)
             .overlay {
                 if actions.isPreparing {
                     VStack(spacing: 14) {
                         ProgressView()
                         Text("Wird vorbereitet").font(.brand(16, .medium))
-                        Button("Abbrechen") { actions.cancelExport() }.font(.brand(16, .semibold)).frame(minHeight: 44)
+                        Button { actions.cancelExport() } label: { Text("Abbrechen").font(.brand(16, .semibold)).frame(minWidth: 120, minHeight: 44).contentShape(.rect) }
                     }
                     .padding(.horizontal, 28)
                     .padding(.top, 22)
@@ -327,6 +358,8 @@ struct ActionBar: View {
         let label: LocalizedStringKey
         let id: String
         var isOn = false
+        /// Keeps its place, so that no other button moves there.
+        var isDisabled = false
         let action: () -> Void
     }
 
@@ -345,6 +378,8 @@ struct ActionBar: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .disabled(item.isDisabled)
+                .opacity(item.isDisabled ? 0.4 : 1)
                 .accessibilityIdentifier(item.id)
                 .accessibilityAddTraits(item.isOn ? .isSelected : [])
                 .accessibilityShowsLargeContentViewer { Label(item.label, systemImage: item.icon) }

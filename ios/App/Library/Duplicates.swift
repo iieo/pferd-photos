@@ -12,6 +12,16 @@ nonisolated enum Duplicates {
         var all: [PHAsset] { [kept] + copies }
     }
 
+    /// What deleting the copies saves. `isComplete` is false when the size of one is not known for certain.
+    static func savings(_ groups: [Group], _ bytes: [String: Int64]) -> (bytes: Int64, isComplete: Bool) {
+        groups.flatMap(\.copies).reduce((0, true)) { sum, copy in bytes[copy.localIdentifier].map { (sum.0 + $0, sum.1) } ?? (sum.0, false) }
+    }
+
+    /// What saves most comes first, the newest first among equals.
+    static func largestFirst(_ groups: [Group], _ bytes: [String: Int64]) -> [Group] {
+        groups.map { (group: $0, bytes: savings([$0], bytes).bytes, date: $0.kept.creationDate ?? .distantPast) }.sorted { ($0.bytes, $0.date) > ($1.bytes, $1.date) }.map(\.group)
+    }
+
     struct Result: Sendable {
         var groups: [Group] = []
         /// Look the same, but at least one original is only in iCloud.
@@ -27,9 +37,10 @@ nonisolated enum Duplicates {
 
     /// Only photos that could be the same are read completely.
     @concurrent
-    static func find(onProgress: @Sendable (Double) -> Void) async -> Result {
+    static func find(without locked: Set<String> = [], onProgress: @Sendable (Double) -> Void) async -> Result {
         var shapes: [Shape: [PHAsset]] = [:]
         PhotoSource.all.fetch().enumerateObjects { asset, _, _ in
+            guard !locked.contains(asset.localIdentifier) else { return }
             shapes[Shape(isVideo: asset.mediaType == .video, width: asset.pixelWidth, height: asset.pixelHeight, milliseconds: Int(asset.duration * 1000)), default: []].append(asset)
         }
         var candidates: [PHAsset] = []

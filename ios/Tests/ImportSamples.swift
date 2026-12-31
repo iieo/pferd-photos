@@ -41,8 +41,18 @@ enum ImportSamples {
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 240])
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
         writer.add(input)
+        let moment = pair == nil ? nil : stillMoment()
+        if let moment { writer.add(moment.assetWriterInput) }
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
+        if let moment {
+            let item = AVMutableMetadataItem()
+            item.identifier = AVMetadataIdentifier(rawValue: stillKey)
+            item.value = 0 as NSNumber
+            item.dataType = kCMMetadataBaseDataType_SInt8 as String
+            moment.append(AVTimedMetadataGroup(items: [item], timeRange: CMTimeRange(start: CMTime(value: 15, timescale: 30), duration: CMTime(value: 1, timescale: 30))))
+            moment.assetWriterInput.markAsFinished()
+        }
         for frame in 0..<30 {
             var buffer: CVPixelBuffer?
             CVPixelBufferCreate(nil, 320, 240, kCVPixelFormatType_32BGRA, nil, &buffer)
@@ -56,6 +66,16 @@ enum ImportSamples {
         input.markAsFinished()
         await writer.finishWriting()
         return try Data(contentsOf: url)
+    }
+
+    private static let stillKey = "mdta/com.apple.quicktime.still-image-time"
+
+    /// The track of a Live Photo that says when the photo was taken. Without it nothing can edit the pair.
+    private static func stillMoment() -> AVAssetWriterInputMetadataAdaptor {
+        var format: CMFormatDescription?
+        let key = [kCMMetadataFormatDescriptionMetadataSpecificationKey_Identifier: stillKey, kCMMetadataFormatDescriptionMetadataSpecificationKey_DataType: kCMMetadataBaseDataType_SInt8 as String]
+        CMMetadataFormatDescriptionCreateWithMetadataSpecifications(allocator: nil, metadataType: kCMMetadataFormatType_Boxed, metadataSpecifications: [key] as CFArray, formatDescriptionOut: &format)
+        return AVAssetWriterInputMetadataAdaptor(assetWriterInput: AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: format))
     }
 
     static func note(_ title: String, taken: Int? = nil, description: String = "", favorite: Bool = false, trashed: Bool = false, place: (Double, Double)? = nil, kind: String? = nil) -> Data {

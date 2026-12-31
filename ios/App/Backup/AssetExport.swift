@@ -32,6 +32,13 @@ nonisolated enum AssetExport {
         case deviceFull
     }
 
+    /// The edited version is not on this device yet. The original must not take its place, because something could be covered in it.
+    static func lacksEdit(_ asset: PHAsset, _ resources: [PHAssetResource]) -> Bool {
+        // These count as edited as soon as the camera has made them.
+        guard asset.hasAdjustments, asset.mediaSubtypes.isDisjoint(with: [.videoHighFrameRate, .videoCinematic]) else { return false }
+        return !resources.contains { $0.type == (asset.mediaType == .video ? .fullSizeVideo : .fullSizePhoto) }
+    }
+
     /// Which file of the library stands for which part. The visible version comes first.
     static func resources(of asset: PHAsset) -> [(part: AssetPart?, resource: PHAssetResource)] {
         let all = PHAssetResource.assetResources(for: asset)

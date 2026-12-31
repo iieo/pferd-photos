@@ -3,11 +3,11 @@ import SwiftUI
 
 struct AlbumPicker: View {
     let items: [PhotoItem]
-    let onAdded: (String, Account.AddResult) -> Void
+    let onAdded: (String, Account.AddResult, Receipts.Undo?) -> Void
     @Environment(PhotoLibrary.self) private var library
     @Environment(Account.self) private var account
     @State private var createsInBackup = false
-    @Environment(\.dismiss) private var dismiss
+    @Environment(PanelControl.self) private var panel
     @State private var isCreating = false
     @State private var newName = ""
     @State private var search = ""
@@ -17,6 +17,7 @@ struct AlbumPicker: View {
 
     private var albums: [Album] { library.albums.filter { $0.canAdd && ($0.isBackup || allHere) } }
     private var allHere: Bool { items.allSatisfy { $0.asset != nil } }
+    private var hasOnlyLocalAlbums: Bool { !allHere && library.albums.contains { $0.canAdd && !$0.isBackup } }
     private var showsForm: Bool { isCreating || albums.isEmpty }
     private var needsSearch: Bool { albums.count > 8 }
 
@@ -26,7 +27,7 @@ struct AlbumPicker: View {
     }
 
     var body: some View {
-        SheetPage(title: showsForm ? "Neues Album" : "Zum Album hinzufügen", isLong: !showsForm, back: isCreating && !albums.isEmpty ? { isCreating = false } : nil) {
+        PanelPage(title: showsForm ? "Neues Album" : "Zum Album hinzufügen", page: showsForm, back: isCreating && !albums.isEmpty ? { isCreating = false } : nil) {
             VStack(alignment: .leading, spacing: 16) {
                 preview
                 if showsForm { form } else { choice }
@@ -42,7 +43,7 @@ struct AlbumPicker: View {
                     Thumbnail(item: item, pixels: 160)
                         .frame(width: 48, height: 48)
                         .clipShape(.rect(cornerRadius: 12))
-                        .overlay { RoundedRectangle(cornerRadius: 12).stroke(Theme.sheet, lineWidth: 2) }
+                        .overlay { RoundedRectangle(cornerRadius: 12).stroke(Theme.background, lineWidth: 2) }
                         .zIndex(Double(-index))
                 }
             }
@@ -57,7 +58,9 @@ struct AlbumPicker: View {
     private var form: some View {
         VStack(alignment: .leading, spacing: 4) {
             if albums.isEmpty {
-                Text("Du hast noch keine Alben. Gib deinem ersten einen Namen, die Auswahl kommt gleich hinein.")
+                Text(hasOnlyLocalAlbums
+                    ? "Was nur in der Sicherung liegt, kann nur in ein gesichertes Album, und davon hast du noch keins. Gib dem ersten einen Namen, die Auswahl kommt gleich hinein."
+                    : "Du hast noch keine Alben. Gib deinem ersten einen Namen, die Auswahl kommt gleich hinein.")
                     .font(.brand(16)).foregroundStyle(Theme.muted).padding(.horizontal, 16)
             }
             if account.isSignedIn, allHere { AlbumPlacePicker(isInBackup: $createsInBackup) }
@@ -100,7 +103,8 @@ struct AlbumPicker: View {
         Task {
             defer { isSaving = false }
             do {
-                finish(album.title, try await album.add(items))
+                let (result, undo) = try await Undoing.add(items, to: album)
+                finish(album.title, result, undo: undo)
             } catch {
                 errorMessage = ErrorText.text(error)
                 AccessibilityNotification.Announcement(ErrorText.text(error)).post()
@@ -108,9 +112,8 @@ struct AlbumPicker: View {
         }
     }
 
-    private func finish(_ title: String, _ result: Account.AddResult) {
-        dismiss()
-        onAdded(title, result)
+    private func finish(_ title: String, _ result: Account.AddResult, undo: Receipts.Undo? = nil) {
+        panel.close { onAdded(title, result, undo) }
     }
 
     @concurrent

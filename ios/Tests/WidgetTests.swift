@@ -71,8 +71,10 @@ struct WidgetTests {
         let day = try #require(Calendar.current.date(byAdding: .year, value: -entry.yearsAgo, to: entry.day))
         let source = PhotoSource.search(SearchQuery(dates: [day..<day + 86400], leavesOutArchive: true))
         let photos = await library.list(source)
+        #expect(photos.count > 0)
         MemoryPictures.remove(photos.items(in: 0..<photos.count))
-        #expect(try !files().contains(entry.picture) && MemoryShelf.load()?.entries.contains { $0.picture == entry.picture } == false)
+        #expect(try !files().contains(entry.picture))
+        #expect(MemoryShelf.load()?.entries.contains { $0.picture == entry.picture } == false)
         var snapshot = BackupSnapshot()
         for photo in photos.items(in: 0..<photos.count) { snapshot.names.saved[photo.id] = photo.id }
         snapshot.archived = Set(snapshot.names.saved.values)
@@ -80,7 +82,7 @@ struct WidgetTests {
         #expect(await library.list(source).count == 0)
         try await Task.sleep(for: .seconds(1))
         await MemoryPictures.refresh(library) { true }
-        #expect(MemoryShelf.load()?.entries.contains { $0.day == entry.day } == false)
+        #expect(MemoryShelf.load()?.entries.contains { $0.day == entry.day && $0.yearsAgo == entry.yearsAgo } == false)
 
         // Signing out and deleting the account end in the same place.
         library.use(BackupSnapshot())

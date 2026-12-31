@@ -19,6 +19,7 @@ struct RootView: View {
     @State private var searchPath = NavigationPath()
     @State private var isSelecting = false
     @State private var showsMenu = false
+    @State private var menuPage: MenuView.Page?
     @AppStorage("gridColumns") private var columns = GridZoom.standard
 
     var body: some View {
@@ -29,7 +30,9 @@ struct RootView: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
-        .sidebar(isPresented: $showsMenu) { MenuView(columns: $columns) }
+        .fullPage(isPresented: $showsMenu) { MenuView(columns: $columns, first: menuPage) }
+        .takesSharedFiles()
+        .task(id: Notices.shared.target) { await follow() }
         .task { ShareExport.removeOldFiles(); BackupMedia.removeTemporaryFiles() }
     }
 
@@ -37,11 +40,12 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             // All three stay alive so that each one keeps its scroll position.
             page(.photos) { TimelineView(columns: $columns, isSelecting: $isSelecting, openMenu: openMenu) }
-            page(.albums) { AlbumsView(path: $albumsPath, openMenu: openMenu) }
+            page(.albums) { AlbumsView(path: $albumsPath, isActive: tab == .albums && !showsMenu, openMenu: openMenu) }
             page(.search) { SearchView(path: $searchPath, isActive: tab == .search, openMenu: openMenu) }
             if showsBar { bar }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onChange(of: tab) { Receipts.shared.clear() }
     }
 
     private func page(_ page: Tab, @ViewBuilder content: () -> some View) -> some View {
@@ -59,7 +63,41 @@ struct RootView: View {
         }
     }
 
-    private func openMenu() {
+    /// To where a tapped notification belongs.
+    private func follow() async {
+        guard let target = Notices.shared.target else { return }
+        await AppLock.shared.whenOpen()
+        // After a cold start the albums and the account arrive a little later.
+        let account = Account.shared
+        for _ in 0..<50 {
+            guard !Task.isCancelled else { return }
+            let isThere = switch target {
+            case .album(let id): library.albums.contains { $0.id == id }
+            case .inbox, .albums: library.timeline != nil && account.snapshot != nil
+            case .trusted, .backup: account.isUsable
+            }
+            if isThere, library.canRead { break }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        guard !Task.isCancelled else { return }
+        defer { Notices.shared.target = nil }
+        guard account.isSignedIn, library.canRead, await OpenScreens.close() else { return }
+        switch target {
+        case .trusted: openMenu(at: .trusted)
+        case .backup: openMenu(at: .backup)
+        case .album(let id):
+            (tab, albumsPath) = (.albums, NavigationPath())
+            if let album = library.albums.first(where: { $0.id == id }) { albumsPath.append(album) }
+        case .inbox: (tab, albumsPath) = (.albums, NavigationPath([AlbumsView.Place.inbox]))
+        case .albums: (tab, albumsPath) = (.albums, NavigationPath())
+        }
+    }
+
+    private func openMenu() { openMenu(at: nil) }
+
+    private func openMenu(at page: MenuView.Page?) {
+        menuPage = page
+        Receipts.shared.clear()
         var silent = Transaction()
         silent.disablesAnimations = true
         withTransaction(silent) { showsMenu = true }
@@ -97,10 +135,22 @@ struct RootView: View {
     }
 }
 
+/// For what comes from outside and wants to show something, such as a widget or a notification.
+enum OpenScreens {
+    /// Never what is being typed, and never a recovery key that is being written down.
+    static func close() async -> Bool {
+        if PanelControl.isAnyHeld { return false }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let root = scenes.first?.keyWindow?.rootViewController, root.presentedViewController != nil else { return true }
+        await withCheckedContinuation { done in root.dismiss(animated: false) { done.resume() } }
+        return true
+    }
+}
+
 struct MenuButton: View {
     let action: () -> Void
     @Environment(Account.self) private var account
-    @Environment(\.isSidebarOpen) private var isOpen
+    @Environment(\.isPanelOpen) private var isOpen
     @State private var hasOpened = false
     @AccessibilityFocusState private var isFocused: Bool
     private var hasNotice: Bool { !account.notices.isEmpty || !account.tamperedAlbums.isEmpty || account.accessRequest != nil || account.leftOutCount > 0 || account.missing.files + account.missing.albums > 0 || account.news != SyncNews() }

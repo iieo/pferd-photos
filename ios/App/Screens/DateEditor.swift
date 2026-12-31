@@ -3,7 +3,7 @@ import SwiftUI
 
 struct DateEditor: View {
     let item: PhotoItem
-    @Environment(\.dismiss) private var dismiss
+    @Environment(PanelControl.self) private var panel
     @State private var date: Date
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -14,7 +14,7 @@ struct DateEditor: View {
     }
 
     var body: some View {
-        SheetPage(title: "Datum ändern") {
+        CardPage(title: "Datum ändern") {
             VStack(alignment: .leading, spacing: 12) {
                 DatePicker("Datum ändern", selection: $date, in: ...Date.now)
                     .datePickerStyle(.graphical)
@@ -29,6 +29,7 @@ struct DateEditor: View {
                     .padding(.horizontal, 16)
             }
         }
+        .holdsPanel(isSaving || date != item.date ?? date)
     }
 
     private func save() {
@@ -36,11 +37,8 @@ struct DateEditor: View {
         Task {
             defer { isSaving = false }
             do {
-                switch item {
-                case .device(let asset): try await LibraryEdits.setDate(date, for: asset)
-                case .backup(let photo): try await Account.shared.setDate(date, of: photo)
-                }
-                dismiss()
+                let undo = try await Undoing.setDate(date, of: item)
+                panel.close { Receipts.shared.show(String(localized: "Datum geändert"), undo: undo) }
             } catch {
                 errorMessage = ErrorText.text(error)
                 AccessibilityNotification.Announcement(ErrorText.text(error)).post()

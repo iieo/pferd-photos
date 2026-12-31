@@ -143,6 +143,19 @@ Die Wiederherstellung läuft als automatischer Test: Bibliothek anlegen, Datenba
 - **Exakt gleich:** Eine Kopie bleibt, die anderen kommen nach Bestätigung in den Papierkorb. Alben und Favoriten gehen auf die verbleibende Kopie über.
 - **Ähnlich:** Nichts wird gelöscht. Die Bilder werden zu einem Stapel, in der Galerie erscheint nur das beste. Beim Öffnen sind alle anderen erreichbar, und der Stapel lässt sich auflösen.
 
+### Zusätzlich beschlossen am 30.12.2026 (zuerst iPhone)
+
+- **App-Sperre** mit Face ID oder Gerätecode, dazu gesperrte Alben.
+- **Rückgängig** nach Archivieren, Verschieben und Löschen in der Sicherung. Löschen aus Apples Mediathek kann eine App nicht zurücknehmen.
+- **Bearbeiten** ohne Verlust des Originals: Zuschneiden, Licht und Farbe, Verdecken, Zeichnen, Videos kürzen.
+- **Karte „Wer mit wem“** nach dem Vorbild von easy-ente: Menschen, die oft zusammen auf Fotos sind, stehen nah beieinander.
+- **Text im Bild** markieren und kopieren.
+- **Aufräumen:** große Videos, unscharfe Bilder, alte Bildschirmfotos. Nichts ist vorausgewählt.
+- **Reisealben** als Vorschlag, auf dem Gerät erkannt.
+- **Sichern aus anderen Apps** über das Teilen-Menü.
+- **Mitteilungen**, nur lokal erzeugt.
+- **Nicht gebaut werden:** KI-Bildgeneratoren, Sticker und Filtersammlungen.
+
 ### Außerdem
 
 - Alben, Favoriten, Archiv und geteilte Alben mit Kommentaren und Likes.

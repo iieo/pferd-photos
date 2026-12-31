@@ -25,13 +25,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Damit nur du deinen Recovery Key siehst."
+            "value": "Damit nur du die App, gesperrte Alben und deinen Recovery Key öffnen kannst."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "So that only you see your recovery key."
+            "value": "So that only you can open the app, locked albums and your recovery key."
           }
         }
       }

@@ -15,6 +15,8 @@ nonisolated struct PhotoNote: Codable, Sendable, Equatable {
     var place: String?
     var hash: UInt64?
     var score: Float?
+    /// See `Sharpness`. `-1` when the picture shows too little to tell, `nil` when nobody has looked yet.
+    var blur: Float?
     /// The photo taken right before this one, when both show the same.
     var older: String?
     /// The person took this photo out of its stack.
@@ -23,6 +25,8 @@ nonisolated struct PhotoNote: Codable, Sendable, Equatable {
     var isBest = false
     /// Of all original files.
     var sum: String?
+    /// The rows of this photo in the `MeaningFile`.
+    var meaning: UInt32?
     var isRemoved = false
 }
 
@@ -87,7 +91,7 @@ nonisolated struct NoteFile {
         return withUnsafeBytes(of: UInt32(sealed.count).bigEndian) { Data($0) } + sealed
     }
 
-    private static func prepare(_ folder: URL) throws {
+    static func prepare(_ folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         var folder = folder
         var values = URLResourceValues()

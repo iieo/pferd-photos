@@ -47,7 +47,9 @@ final class WalkthroughTests: XCTestCase {
         snap("1-fotos")
         // The app remembers the last size, so the number of steps to the year view varies.
         for _ in 0..<4 where !app.staticTexts["2026"].exists {
-            grid.cells.element(boundBy: 3).pinch(withScale: 0.4, velocity: -2)
+            // Not at the edge, where the bar at the bottom would take a finger.
+            let middle = grid.cells.allElementsBoundByIndex.min { abs($0.frame.midY - app.frame.midY) < abs($1.frame.midY - app.frame.midY) }
+            middle?.pinch(withScale: 0.4, velocity: -2)
             sleep(1)
         }
         snap("2-rausgezoomt")
@@ -70,7 +72,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssert(grid.cells.firstMatch.waitForExistence(timeout: 15))
         // The photos that come with the simulator. Other tests leave newer ones.
         let photo = grid.cells.matching(NSPredicate(format: "label CONTAINS 'Juni 2026'")).element(boundBy: 1)
-        for _ in 0..<10 where !(photo.exists && photo.isHittable) { scrollOn() }
+        for _ in 0..<40 where !(photo.exists && photo.isHittable) { scrollOn() }
         photo.tap()
         XCTAssert(app.buttons["Teilen"].waitForExistence(timeout: 5))
         sleep(1)
@@ -164,7 +166,7 @@ final class WalkthroughTests: XCTestCase {
         app.buttons[title].tap()
         XCTAssert(app.staticTexts["Hier ist noch nichts"].waitForExistence(timeout: 5))
         snap("9-leeres-album")
-        app.navigationBars.firstMatch.buttons["Mehr"].tap()
+        pageTop(app).buttons["Mehr"].tap()
         app.buttons["Album löschen"].tap()
         confirmInSystemDialog()
         XCTAssert(app.buttons["Suche"].waitForExistence(timeout: 5))
@@ -185,7 +187,7 @@ final class WalkthroughTests: XCTestCase {
         }
         sleep(4)
         snap("13-karte")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        leavePage(app)
         app.buttons["Fotos"].tap()
         app.buttons["menu"].firstMatch.tap()
         XCTAssert(app.buttons["setup-backup"].waitForExistence(timeout: 5) || app.buttons["menu-account"].exists)
@@ -218,7 +220,7 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["Album"].tap()
         let name = app.textFields["album-name"]
         let new = app.buttons["new-album"]
-        // Without any album the sheet starts with the name field.
+        // Without any album the panel starts with the name field.
         if new.waitForExistence(timeout: 3) {
             sleep(1)
             snap("18-album-waehlen")
@@ -236,7 +238,7 @@ final class WalkthroughTests: XCTestCase {
         let tile = app.buttons[title]
         XCTAssert(tile.waitForExistence(timeout: 5))
         tile.tap()
-        XCTAssert(app.navigationBars[title].waitForExistence(timeout: 5))
+        XCTAssert(pageTop(app, title).waitForExistence(timeout: 5))
         let photos = app.collectionViews.matching(identifier: "photoGrid").allElementsBoundByIndex.last!
         XCTAssertEqual(photos.cells.count, 2)
         snap("21-album")
@@ -248,23 +250,23 @@ final class WalkthroughTests: XCTestCase {
         XCTAssertNotEqual(chosen.elementType, .button)
         sleep(1)
         snap("21b-schon-drin")
-        app.buttons["Schließen"].tap()
+        leavePanel(app)
         XCTAssert(chosen.waitForNonExistence(timeout: 5))
         app.buttons["Mehr"].firstMatch.tap()
         app.buttons["Aus Album entfernen"].tap()
         sleep(2)
         snap("22-entfernt")
         app.buttons["Zurück"].firstMatch.tap()
-        XCTAssert(app.navigationBars[title].waitForExistence(timeout: 5))
-        app.navigationBars[title].buttons["Mehr"].tap()
+        XCTAssert(pageTop(app, title).waitForExistence(timeout: 5))
+        pageTop(app, title).buttons["Mehr"].tap()
         app.buttons["Album löschen"].tap()
         confirmInSystemDialog()
-        XCTAssert(app.navigationBars[title].waitForNonExistence(timeout: 5))
+        XCTAssert(pageTop(app, title).waitForNonExistence(timeout: 5))
         XCTAssertFalse(tile.exists)
         snap("23-geloescht")
     }
 
-    /// The sheet with enough albums for the search field. Removes its albums again.
+    /// The panel with enough albums for the search field. Removes its albums again.
     @MainActor func testAlbumSearch() throws {
         launch()
         XCTAssert(grid.cells.firstMatch.waitForExistence(timeout: 15))
@@ -282,7 +284,7 @@ final class WalkthroughTests: XCTestCase {
         for (index, name) in names.prefix(5).enumerated() {
             grid.cells.element(boundBy: index + 2).tap()
             app.buttons["album"].firstMatch.tap()
-            // The album list behind the sheet has a tile with the same name.
+            // The album list behind the panel has a tile with the same name.
             XCTAssert(app.buttons["new-album"].waitForExistence(timeout: 5))
             sleep(1)
             if index == 3 { snap("18a-viele-alben") }
@@ -291,7 +293,7 @@ final class WalkthroughTests: XCTestCase {
             sleep(1)
             let tile = try XCTUnwrap(app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex.first { $0.isHittable })
             tile.tap()
-            XCTAssert(app.staticTexts["Zu „\(name)“ hinzugefügt"].waitForExistence(timeout: 5))
+            XCTAssert(app.buttons["new-album"].waitForNonExistence(timeout: 5))
             app.buttons["Zurück"].firstMatch.tap()
         }
         grid.cells.element(boundBy: 1).tap()
@@ -306,23 +308,28 @@ final class WalkthroughTests: XCTestCase {
         XCTAssert(app.staticTexts["Kein Album heißt so."].waitForNonExistence(timeout: 5))
         sleep(1)
         snap("18b-alben-suche")
-        app.buttons["Schließen"].tap()
+        leavePanel(app)
         app.buttons["Zurück"].firstMatch.tap()
         app.buttons["tab-albums"].tap()
         sleep(1)
         snap("8b-alben-voll")
+        for name in names.prefix(5) {
+            let tile = app.buttons.matching(NSPredicate(format: "label == %@ AND value BEGINSWITH '1 Foto'", name)).firstMatch
+            for _ in 0..<8 where !tile.exists { app.swipeUp(velocity: .slow) }
+            XCTAssert(tile.exists, "\(name) has its photo")
+        }
         deleteOwnAlbums()
     }
 
     @MainActor private func deleteOwnAlbums() {
-        let own = app.buttons.matching(NSPredicate(format: "label MATCHES '.* Suche [0-9]{4}'")).firstMatch
+        let own = app.buttons.matching(NSPredicate(format: "label MATCHES '.* Suche [0-9]{4}' AND NOT value CONTAINS 'Gesperrt'")).firstMatch
         while own.exists {
             let name = own.label
             own.tap()
-            app.navigationBars[name].buttons["Mehr"].tap()
+            pageTop(app, name).buttons["Mehr"].tap()
             app.buttons["Album löschen"].tap()
             confirmInSystemDialog()
-            XCTAssert(app.navigationBars[name].waitForNonExistence(timeout: 5))
+            XCTAssert(pageTop(app, name).waitForNonExistence(timeout: 5))
             sleep(1)
         }
     }
@@ -347,7 +354,7 @@ final class WalkthroughTests: XCTestCase {
         XCTAssert(app.buttons["tab-search"].waitForExistence(timeout: 15))
         app.buttons["tab-search"].tap()
         app.buttons["Videos"].tap()
-        XCTAssert(app.navigationBars["Videos"].waitForExistence(timeout: 5))
+        XCTAssert(pageTop(app, "Videos").waitForExistence(timeout: 5))
         sleep(1)
         let photos = app.collectionViews.matching(identifier: "photoGrid").allElementsBoundByIndex.last!
         photos.cells.firstMatch.tap()
@@ -377,8 +384,13 @@ final class WalkthroughTests: XCTestCase {
         sleep(3)
         let field = app.textFields["Fotos durchsuchen"]
         field.tap()
-        field.typeText("Einkaufszettel")
+        // A number has no meaning, so only the picture with this text is found.
+        field.typeText("4711")
         XCTAssert(app.staticTexts["1 Foto"].waitForExistence(timeout: 10))
+        app.buttons["Suche leeren"].tap()
+        // Pictures that mean the same may follow.
+        field.typeText("Einkaufszettel")
+        XCTAssert(app.buttons["Alle"].waitForExistence(timeout: 10))
         snap("40-suche-text")
         app.buttons["Suche leeren"].tap()
         field.typeText("Berlin Juni")
@@ -394,7 +406,7 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["Fotos"].firstMatch.tap()
         let stack = grid.cells.matching(NSPredicate(format: "label ENDSWITH ', Stapel'")).firstMatch
         XCTAssert(grid.waitForExistence(timeout: 5))
-        for _ in 0..<20 where !(stack.exists && stack.isHittable) { scrollOn() }
+        for _ in 0..<60 where !(stack.exists && stack.isHittable) { scrollOn() }
         snap("43-stapel-raster")
         stack.tap()
         app.buttons["open-stack"].tap()
@@ -405,7 +417,7 @@ final class WalkthroughTests: XCTestCase {
         let other = choices.allElementsBoundByIndex.first { !$0.isSelected }
         other?.tap()
         XCTAssert(other?.isSelected == true)
-        app.buttons["Schließen"].tap()
+        leavePanel(app)
         app.buttons["Zurück"].tap()
 
         app.buttons["Alben"].tap()
@@ -452,22 +464,22 @@ final class WalkthroughTests: XCTestCase {
                 _ = app.buttons["merge-duplicates"].waitForExistence(timeout: 30)
                 sleep(1)
                 snap("\(prefix)-2b-doppelte")
-                app.navigationBars.buttons.element(boundBy: 0).tap()
+                leavePage(app)
                 sleep(1)
             }
         }
         app.buttons.matching(identifier: "menu").allElementsBoundByIndex.first { $0.isHittable }?.tap()
         sleep(1)
         snap("\(prefix)-4")
-        app.buttons.matching(NSPredicate(format: "label IN {'Schließen', 'Close'}")).firstMatch.tap()
+        leavePanel(app)
         app.buttons["tab-photos"].tap()
         let stack = grid.cells.matching(NSPredicate(format: "label ENDSWITH ', Stapel' OR label ENDSWITH ', Stack'")).firstMatch
-        for _ in 0..<20 where !(stack.exists && stack.isHittable) { scrollOn() }
+        for _ in 0..<60 where !(stack.exists && stack.isHittable) { scrollOn() }
         stack.tap()
         app.buttons["open-stack"].tap()
         sleep(2)
         snap("\(prefix)-4b-stapel")
-        app.buttons.matching(NSPredicate(format: "label IN {'Schließen', 'Close'}")).firstMatch.tap()
+        leavePanel(app)
         app.buttons.matching(NSPredicate(format: "label IN {'Zurück', 'Back'}")).firstMatch.tap()
         sleep(1)
         for _ in 0..<8 { grid.swipeDown(velocity: .fast) }
@@ -485,11 +497,10 @@ final class WalkthroughTests: XCTestCase {
         if close.exists { close.tap() } else { drag(from: 0.2, to: 0.5) }
         XCTAssert(info.waitForNonExistence(timeout: 5))
         app.buttons["album"].firstMatch.tap()
-        XCTAssert(close.waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["new-album"].waitForExistence(timeout: 5))
         sleep(1)
         snap("\(prefix)-7-album")
-        close.tap()
-        XCTAssert(close.waitForNonExistence(timeout: 5))
+        leavePanel(app)
         more.tap()
         app.buttons.matching(NSPredicate(format: "label IN {'Datum ändern', 'Change Date'}")).firstMatch.tap()
         XCTAssert(close.waitForExistence(timeout: 5))
@@ -501,7 +512,12 @@ final class WalkthroughTests: XCTestCase {
     /// Needs "Takeout-Beispiel.zip" in the Files app under "On My iPhone", see ios/README.md.
     @MainActor private func importSample(_ prefix: String) throws {
         app.buttons["menu"].firstMatch.tap()
-        app.buttons["menu-import"].firstMatch.tap()
+        // With an account the row is further down.
+        let row = app.buttons["menu-import"].firstMatch
+        XCTAssert(row.waitForExistence(timeout: 5))
+        sleep(1)
+        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        row.tap()
         XCTAssert(app.buttons["choose-import"].waitForExistence(timeout: 5))
         sleep(1)
         snap("\(prefix)-1-start")
@@ -530,7 +546,12 @@ final class WalkthroughTests: XCTestCase {
         app.launch()
         XCTAssert(grid.cells.firstMatch.waitForExistence(timeout: 15))
         app.buttons["menu"].firstMatch.tap()
-        app.buttons["menu-import"].firstMatch.tap()
+        // With an account the row is further down.
+        let row = app.buttons["menu-import"].firstMatch
+        XCTAssert(row.waitForExistence(timeout: 5))
+        sleep(1)
+        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        row.tap()
         XCTAssert(app.buttons["resume-import"].waitForExistence(timeout: 5))
         sleep(1)
         snap("70-import-3-angehalten")
@@ -544,7 +565,8 @@ final class WalkthroughTests: XCTestCase {
 
     /// Needs photos taken on this day in earlier years.
     @MainActor func testMemories() throws {
-        launch()
+        // There is room for one suggestion, a trip would come first.
+        launch(["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-tripsInOverview", "NO"])
         let row = app.buttons["memory"].firstMatch
         if !row.waitForExistence(timeout: 15) {
             app.buttons["menu"].firstMatch.tap()
@@ -553,16 +575,16 @@ final class WalkthroughTests: XCTestCase {
             XCTAssert(overview.waitForExistence(timeout: 5))
             if overview.value as? String == "1" { overview.tap() }
             overview.tap()
-            app.buttons["Schließen"].firstMatch.tap()
+            leavePanel(app)
         }
         XCTAssert(row.waitForExistence(timeout: 10))
         snap("50-rueckblick")
         row.tap()
-        XCTAssert(app.navigationBars.buttons["Schließen"].waitForExistence(timeout: 5))
-        XCTAssert(app.navigationBars.buttons["Auswählen"].waitForExistence(timeout: 5))
+        XCTAssert(pageTop(app).buttons["Zurück"].waitForExistence(timeout: 5))
+        XCTAssert(pageTop(app).buttons["Auswählen"].waitForExistence(timeout: 5))
         sleep(1)
         snap("51-rueckblick-offen")
-        app.navigationBars.buttons["Schließen"].tap()
+        leavePage(app)
         XCTAssert(row.waitForExistence(timeout: 5))
         app.buttons["menu"].firstMatch.tap()
         app.buttons["Rückblicke"].firstMatch.tap()
@@ -571,13 +593,13 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         snap("52-rueckblicke-menue")
         overview.tap()
-        app.buttons["Schließen"].firstMatch.tap()
+        leavePanel(app)
         XCTAssert(row.waitForNonExistence(timeout: 5))
         app.buttons["menu"].firstMatch.tap()
         app.buttons["Rückblicke"].firstMatch.tap()
         XCTAssert(overview.waitForExistence(timeout: 5))
         overview.tap()
-        app.buttons["Schließen"].firstMatch.tap()
+        leavePanel(app)
         XCTAssert(row.waitForExistence(timeout: 5))
         app.buttons["hide-memory"].firstMatch.tap()
         XCTAssert(row.waitForNonExistence(timeout: 5))
@@ -586,8 +608,8 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["menu"].firstMatch.tap()
         sleep(1)
         app.open(URL(string: "app-memories://today")!)
-        XCTAssert(app.navigationBars.buttons["Schließen"].waitForExistence(timeout: 10))
-        XCTAssert(app.navigationBars.buttons["Auswählen"].exists)
+        XCTAssert(pageTop(app).buttons["Zurück"].waitForExistence(timeout: 10))
+        XCTAssert(pageTop(app).buttons["Auswählen"].exists)
     }
 
     /// Puts the widget on the home screen, switches it off in the app and on again.
@@ -712,8 +734,10 @@ final class WalkthroughTests: XCTestCase {
         XCTAssert(grid.cells.firstMatch.waitForExistence(timeout: 15))
         grid.swipeUp(velocity: .fast)
         sleep(2)
-        // Photos only, two videos in the test library share their time.
-        grid.cells.matching(NSPredicate(format: "label BEGINSWITH 'Foto'")).element(boundBy: 2).tap()
+        // One with a time of its own, copied samples share theirs.
+        let cells = grid.cells.matching(NSPredicate(format: "label BEGINSWITH 'Foto'")).allElementsBoundByIndex.filter(\.isHittable).map { ($0, $0.label) }
+        let times = cells.map { String($0.1.suffix(5)) }
+        try XCTUnwrap(cells.first { cell in times.count { $0 == String(cell.1.suffix(5)) } == 1 }?.0).tap()
         XCTAssert(app.buttons["Teilen"].waitForExistence(timeout: 5))
         app.buttons["Teilen"].tap()
         XCTAssert(app.otherElements["ActivityListView"].waitForExistence(timeout: 15))
@@ -723,6 +747,9 @@ final class WalkthroughTests: XCTestCase {
         XCTAssert(app.buttons["Löschen"].waitForExistence(timeout: 5))
         let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]{2}:[0-9]{2}'")).firstMatch.label
         app.buttons["Löschen"].tap()
+        // With an account of another test the app asks first.
+        let everywhere = app.alerts.buttons.matching(NSPredicate(format: "label IN {'Hier und in der Sicherung löschen', 'Auf diesem Gerät löschen'}")).firstMatch
+        if everywhere.waitForExistence(timeout: 3) { everywhere.tap() }
         confirmInSystemDialog()
         XCTAssert(app.staticTexts[time].waitForNonExistence(timeout: 8))
         XCTAssert(app.buttons["Teilen"].exists)
@@ -741,7 +768,6 @@ final class WalkthroughTests: XCTestCase {
             XCUIDevice.shared.appearance = .light
             XCUIDevice.shared.orientation = .portrait
         }
-        let close = app.buttons.matching(NSPredicate(format: "label IN {'Schließen', 'Close'}")).firstMatch
         for look in looks {
             XCUIDevice.shared.appearance = look.isDark ? .dark : .light
             launch(look.arguments + ["-mapAccepted", "YES"])
@@ -753,15 +779,20 @@ final class WalkthroughTests: XCTestCase {
                 app.buttons.matching(identifier: "menu").allElementsBoundByIndex.first { $0.isHittable }?.tap()
                 let row = app.buttons[page]
                 XCTAssert(row.waitForExistence(timeout: 5))
-                for _ in 0..<6 where !row.isHittable { app.scrollViews.containing(.button, identifier: page).firstMatch.swipeUp(velocity: .slow) }
+                if page == "menu-memories" {
+                    sleep(1)
+                    snap("80-\(look.name)-menue")
+                }
+                for _ in 0..<8 where !row.isHittable || row.frame.maxY > app.frame.maxY - 40 { app.scrollViews.containing(.button, identifier: page).firstMatch.swipeUp(velocity: .slow) }
                 row.tap()
+                XCTAssert(row.waitForNonExistence(timeout: 5), "\(look.name) \(page)")
                 sleep(1)
                 snap("80-\(look.name)-\(page)")
                 try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait]) { issue in
                     print("AUDIT \(look.name) \(page): \(issue.compactDescription) \(issue.element?.debugDescription.prefix(160) ?? "-")")
                     return false
                 }
-                close.tap()
+                leavePanel(app)
                 XCTAssert(row.waitForNonExistence(timeout: 5))
             }
             app.buttons["tab-search"].tap()
@@ -771,60 +802,52 @@ final class WalkthroughTests: XCTestCase {
         }
     }
 
-    @MainActor private func dragSidebar(_ panel: CGRect, from: CGFloat, to: CGFloat, y: CGFloat = 0.55) {
-        func point(_ x: CGFloat) -> XCUICoordinate {
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: panel.minX + panel.width * x - app.frame.minX, dy: app.frame.height * y))
-        }
-        point(from).press(forDuration: 0.05, thenDragTo: point(to))
-    }
-
-    /// Opening, a page further in, back, and every way to close it.
-    @MainActor func testSidebar() throws {
+    /// Opening, a page further in, back, and every way out.
+    @MainActor func testMenuPages() throws {
         launch()
         XCTAssert(grid.cells.firstMatch.waitForExistence(timeout: 15))
         let menu = app.buttons.matching(identifier: "menu").allElementsBoundByIndex.first { $0.isHittable }
-        var panel = CGRect.zero
         let about = app.buttons["menu-about"], licenses = app.buttons["licenses"], back = app.buttons["Zurück"].firstMatch
         func open() {
             menu?.tap()
             XCTAssert(about.waitForExistence(timeout: 5))
             sleep(1)
-            panel = app.scrollViews.containing(.button, identifier: "menu-about").firstMatch.frame
         }
         func isClosed(_ how: String) {
             XCTAssert(about.waitForNonExistence(timeout: 5), how)
+            for _ in 0..<5 where menu?.isHittable != true { sleep(1) }
             XCTAssert(menu?.isHittable == true, how)
         }
-        /// Next to the panel, on the dimmed rest.
-        func tapBeside() {
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: panel.minX / 2, dy: app.frame.height / 2)).tap()
+        func swipe(from: CGFloat = 0.01, to: CGFloat = 0.9, y: CGFloat = 0.5) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: y)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: y)))
             sleep(1)
         }
 
         open()
         snap("s1-menue")
-        XCTAssertLessThanOrEqual(panel.width, 381)
-        XCTAssertEqual(panel.maxX, app.frame.maxX, accuracy: 60)
+        XCTAssertFalse(grid.exists, "the overview is out of reach")
+        XCTAssertFalse(app.buttons["Schließen"].exists)
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait, .elementDetection]) { issue in
-            print("AUDIT sidebar: \(issue.compactDescription) \(issue.element?.debugDescription.prefix(160) ?? "-")")
-            return false
+            print("AUDIT menu: \(issue.compactDescription) \(issue.element?.debugDescription.prefix(160) ?? "-")")
+            return issue.element == nil
         }
-        app.buttons["Schließen"].firstMatch.tap()
+        back.tap()
         isClosed("button")
 
         open()
-        tapBeside()
-        isClosed("beside")
-
-        open()
-        dragSidebar(panel, from: 0.2, to: 0.3)
-        XCTAssert(about.isHittable, "a short pull goes back")
-        dragSidebar(panel, from: 0.2, to: 0.95)
+        swipe(from: 0.45, to: 0.8, y: 0.1)
+        XCTAssert(about.exists, "only from the edge")
+        swipe(to: 0.12)
+        XCTAssert(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'menu-'")).firstMatch.isHittable, "a short pull goes back")
+        swipe()
         isClosed("swipe")
 
-        open()
-        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
-        isClosed("escape")
+        // On an iPhone the simulator does not pass on keys while nothing is being typed.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            open()
+            app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+            isClosed("escape")
+        }
 
         open()
         about.tap()
@@ -834,13 +857,10 @@ final class WalkthroughTests: XCTestCase {
         XCTAssert(licenses.waitForNonExistence(timeout: 5))
         back.tap()
         XCTAssert(licenses.waitForExistence(timeout: 5))
-        dragSidebar(panel, from: 0.02, to: 0.7)
+        swipe()
         XCTAssert(about.waitForExistence(timeout: 5), "back by swiping")
-        about.tap()
-        XCTAssert(licenses.waitForExistence(timeout: 5))
-        dragSidebar(panel, from: 0.3, to: 0.95)
-        XCTAssert(licenses.waitForNonExistence(timeout: 5))
-        isClosed("swipe further in")
+        back.tap()
+        isClosed("button at the end")
 
         open()
         let setUp = app.buttons["setup-backup"]
@@ -848,20 +868,17 @@ final class WalkthroughTests: XCTestCase {
         setUp.tap()
         let server = app.textFields["server"]
         XCTAssert(server.waitForExistence(timeout: 5))
-        back.tap()
-        XCTAssert(setUp.waitForExistence(timeout: 5))
-        setUp.tap()
         server.tap()
         server.typeText("photos.example.org")
         XCTAssert(server.isHittable, "above the keyboard")
         snap("s3-eingabe")
-        tapBeside()
-        XCTAssert(server.exists, "typed text stays")
-        dragSidebar(panel, from: 0.3, to: 0.95, y: 0.4)
+        swipe()
         app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
         sleep(1)
-        XCTAssertEqual(server.value as? String, "photos.example.org")
-        app.buttons["Schließen"].firstMatch.tap()
+        XCTAssertEqual(server.value as? String, "photos.example.org", "typed text stays")
+        back.tap()
+        XCTAssert(setUp.waitForExistence(timeout: 5))
+        back.tap()
         isClosed("button with text")
     }
 

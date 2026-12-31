@@ -529,83 +529,6 @@ impl PhotoSession {
         blocking(move || inner.restore_stack(&stack_id)).await
     }
 
-    /// Without those that were merged into others. Most photos first.
-    pub async fn people(&self) -> Result<Vec<Person>> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.people()).await
-    }
-
-    pub async fn create_person(&self, name: Option<String>) -> Result<String> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.create_person(name.as_deref())).await
-    }
-
-    /// An empty name makes the person unnamed again.
-    pub async fn rename_person(&self, person_id: String, name: String) -> Result<()> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.rename_person(&person_id, &name)).await
-    }
-
-    pub async fn set_person_ignored(&self, person_id: String, is_ignored: bool) -> Result<()> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.set_person_ignored(&person_id, is_ignored)).await
-    }
-
-    pub async fn set_person_cover(&self, person_id: String, cover: FaceRef) -> Result<()> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.set_person_cover(&person_id, &cover)).await
-    }
-
-    /// Can be undone with `split_person`, because the faces keep their own person.
-    pub async fn merge_people(&self, from_id: String, into_id: String) -> Result<()> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.merge_people(&from_id, &into_id)).await
-    }
-
-    pub async fn split_person(&self, person_id: String) -> Result<()> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.split_person(&person_id)).await
-    }
-
-    /// Result of the recognition on this device. Faces found before keep their person.
-    pub async fn save_faces(
-        &self,
-        file_id: String,
-        model_name: String,
-        faces: Vec<DetectedFace>,
-    ) -> Result<()> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.save_faces(&file_id, &model_name, &faces)).await
-    }
-
-    /// Which own photos still have to be scanned with this model, newest first.
-    pub async fn files_without_faces(&self, model_name: String, limit: u32) -> Result<Vec<String>> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.files_without_faces(&model_name, limit)).await
-    }
-
-    pub async fn faces_in_file(&self, file_id: String) -> Result<Vec<Face>> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.faces_in_file(&file_id)).await
-    }
-
-    /// All faces with their embeddings, for grouping and suggestions on this device.
-    pub async fn all_faces(&self) -> Result<Vec<Face>> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.all_faces()).await
-    }
-
-    pub async fn change_face(&self, face: FaceRef, change: FaceChange) -> Result<()> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.change_face(&face, &change)).await
-    }
-
-    /// Deletes everything about faces and people, on all devices after the next sync.
-    pub async fn delete_face_data(&self) -> Result<()> {
-        let inner = Arc::clone(&self.0);
-        blocking(move || inner.delete_face_data()).await
-    }
-
     pub async fn auto_shares(&self) -> Result<Vec<AutoShare>> {
         let inner = Arc::clone(&self.0);
         blocking(move || inner.auto_shares()).await
@@ -677,6 +600,208 @@ impl PhotoSession {
     pub async fn set_like(&self, album_id: String, file_id: String, is_liked: bool) -> Result<()> {
         let inner = Arc::clone(&self.0);
         blocking(move || inner.set_like(&album_id, &file_id, is_liked)).await
+    }
+
+    /// Restores exactly what was there before, for all faces and people of that change. What
+    /// has been decided differently since, here or on another device, stays. Returns whether
+    /// everything could be restored. That the grouping has moved a face since is no decision.
+    /// Several changes are taken back in reverse order.
+    pub async fn undo_faces(&self, undo: FaceUndo) -> Result<bool> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.undo_faces(&undo)).await
+    }
+
+    /// Whether this device may look for faces. Off at first and again after
+    /// `delete_face_data` on any device.
+    pub async fn is_face_search_on(&self) -> Result<bool> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.is_face_search_on()).await
+    }
+
+    /// Only for this device. Names and groups stay when it is switched off.
+    pub async fn set_face_search(&self, is_on: bool) -> Result<()> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.set_face_search(is_on)).await
+    }
+
+    /// Result of the recognition on this device. What was decided about a face stays, also when
+    /// another model puts its box a little differently or does not find it anymore. Fails with
+    /// `FaceSearchOff` or, if the photo was deleted meanwhile, with `NotFound`.
+    pub async fn save_faces(
+        &self,
+        file_id: String,
+        model_name: String,
+        faces: Vec<DetectedFace>,
+    ) -> Result<()> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.save_faces(&file_id, &model_name, &faces)).await
+    }
+
+    /// Which photos still have to be scanned with this model, newest first. With
+    /// `include_shared` also those of other people in shared albums. What is found there stays
+    /// private too.
+    pub async fn files_without_faces(
+        &self,
+        model_name: String,
+        limit: u32,
+        include_shared: bool,
+    ) -> Result<Vec<String>> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.files_without_faces(&model_name, limit, include_shared)).await
+    }
+
+    /// For the same photos as `files_without_faces`.
+    pub async fn face_progress(
+        &self,
+        model_name: String,
+        include_shared: bool,
+    ) -> Result<FaceProgress> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.face_progress(&model_name, include_shared)).await
+    }
+
+    pub async fn faces_in_file(&self, file_id: String) -> Result<Vec<Face>> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.faces_in_file(&file_id)).await
+    }
+
+    /// Faces of a person or group, without photos in the trash.
+    pub async fn person_faces(&self, person_id: String) -> Result<Vec<Face>> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.person_faces(&person_id)).await
+    }
+
+    /// All faces without what they are compared by, without photos in the trash.
+    pub async fn all_faces(&self) -> Result<Vec<Face>> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.all_faces()).await
+    }
+
+    /// Faces of this model with what they are compared by, in parts of about `limit` faces.
+    /// Start without `after`, then pass on `FaceVectors::next_after`.
+    pub async fn face_vectors(
+        &self,
+        model_name: String,
+        after: Option<String>,
+        limit: u32,
+    ) -> Result<FaceVectors> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.face_vectors(&model_name, after.as_deref(), limit)).await
+    }
+
+    /// Without those that were merged into others, and without empty groups. Most photos first.
+    pub async fn people(&self) -> Result<Vec<Person>> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.people()).await
+    }
+
+    pub async fn create_person(&self, name: Option<String>) -> Result<String> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.create_person(name.as_deref())).await
+    }
+
+    /// An empty name makes the person unnamed again.
+    pub async fn rename_person(&self, person_id: String, name: String) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.rename_person(&person_id, &name)).await
+    }
+
+    pub async fn set_person_ignored(
+        &self,
+        person_id: String,
+        is_ignored: bool,
+    ) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.set_person_ignored(&person_id, is_ignored)).await
+    }
+
+    pub async fn set_person_cover(&self, person_id: String, cover: FaceRef) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.set_person_cover(&person_id, &cover)).await
+    }
+
+    /// Both are the same from now on, under the name of `into_id` or under `name`. Faces keep
+    /// their own person, so `split_person` separates them again later.
+    pub async fn merge_people(
+        &self,
+        from_id: String,
+        into_id: String,
+        name: Option<String>,
+    ) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.merge_people(&from_id, &into_id, name.as_deref())).await
+    }
+
+    pub async fn split_person(&self, person_id: String) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.split_person(&person_id)).await
+    }
+
+    /// The answer for a whole group, in one step. `Conflict` if it was answered on another
+    /// device in the meantime, or if a face that was left out is no longer in it.
+    pub async fn answer_faces(&self, answer: FaceAnswer) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.answer_faces(&answer)).await
+    }
+
+    /// "Not Mia" for a group. It stays together, see `Person::rejected_person_ids`.
+    pub async fn reject_suggestion(&self, group_id: String, person_id: String) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.reject_suggestion(&group_id, &person_id)).await
+    }
+
+    /// Takes faces out of a person, also those that were put there on purpose. Each gets a group
+    /// of its own until the grouping sorts them. `Conflict` if one of them is no longer with this person.
+    pub async fn remove_from_person(
+        &self,
+        person_id: String,
+        faces: Vec<FaceRef>,
+    ) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.remove_from_person(&person_id, &faces)).await
+    }
+
+    /// Decisions about single faces, all or none.
+    pub async fn change_faces(&self, edits: Vec<FaceEdit>) -> Result<FaceUndo> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.change_faces(&edits)).await
+    }
+
+    /// What the grouping on this device has found, in one step. It never overrules a person:
+    /// faces that were decided, rejected for this person, marked as bad or are gone are left
+    /// out, and so are those of named and ignored people. Only faces without a person or in an
+    /// unnamed group move, so groups that two devices have made can be put together. A group is
+    /// only taken apart by faces that somebody has left out before, and not at all if a person
+    /// has put it together.
+    ///
+    /// Every photo is written anew, so pass on a few hundred groupings at a time.
+    ///
+    /// Returns the person of each grouping, `None` if nothing was left of it. Two devices that
+    /// put the same faces together get the same new group.
+    pub async fn group_faces(&self, groupings: Vec<FaceGrouping>) -> Result<Vec<Option<String>>> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.group_faces(&groupings)).await
+    }
+
+    /// Deletes everything about faces and people, on all devices after the next sync, also what
+    /// they have not sent yet. Looking for faces is then off everywhere.
+    pub async fn delete_face_data(&self) -> Result<()> {
+        let inner = Arc::clone(&self.0);
+        blocking(move || inner.delete_face_data()).await
+    }
+
+    /// The most bytes `SavedEdit::data` may have as UTF-8.
+    pub fn max_saved_edit_bytes(&self) -> u32 {
+        self.0.max_saved_edit_bytes()
+    }
+
+    /// Keeps, replaces or removes how an own photo was edited, also while it still waits for
+    /// its upload. Otherwise this needs a connection. `InvalidInput` names `saved_edit` if it
+    /// is too large, and `original_file_id` if that is not an own photo in the library or in
+    /// the queue.
+    pub async fn set_saved_edit(&self, file_id: String, edit: Option<SavedEdit>) -> Result<()> {
+        let inner = Arc::clone(&self.0);
+        run(async move { inner.set_saved_edit(&file_id, edit.as_ref()).await }).await
     }
 
     /// For videos and large pictures. Keep the reader while the file is shown, it holds the
@@ -770,7 +895,7 @@ impl PhotoSession {
         blocking(move || inner.retry_uploads()).await
     }
 
-    /// Ends a running `run_uploads` after the parts that are on their way.
+    /// Ends a running `run_uploads` at once. Parts on their way are broken off and sent again later.
     pub fn stop_uploads(&self) {
         self.0.stop_uploads()
     }

@@ -18,13 +18,13 @@ extension BackupWalkthroughTests {
     }
 
     /// An account whose backup stays off, so that nothing takes long.
-    @discardableResult @MainActor func setUpAccount() throws -> String {
+    @discardableResult @MainActor func setUpAccount(email chosen: String? = nil) throws -> String {
         signOutIfNeeded()
         tap("setup-backup")
         type(try XCTUnwrap(address), into: "server")
         tap("server-next")
         tap("go-register", timeout: 15)
-        let email = "\(UUID().uuidString.lowercased().prefix(8))@example.org"
+        let email = chosen ?? "\(UUID().uuidString.lowercased().prefix(8))@example.org"
         type(email, into: "email")
         tap("send-code")
         XCTAssert(app.buttons["register"].waitForExistence(timeout: 15))
@@ -81,6 +81,11 @@ extension BackupWalkthroughTests {
         app.buttons["tab-photos"].tap()
         let first = grid.cells.element(boundBy: 0)
         XCTAssert(first.waitForExistence(timeout: 20))
+        // The app remembers the size of the pictures, large ones are too few on one screen.
+        for _ in 0..<4 where grid.cells.count < count + 6 {
+            grid.cells.allElementsBoundByIndex.min { abs($0.frame.midY - app.frame.midY) < abs($1.frame.midY - app.frame.midY) }?.pinch(withScale: 0.4, velocity: -2)
+            sleep(1)
+        }
         first.press(forDuration: 0.7)
         for index in 1..<count { grid.cells.element(boundBy: index).tap() }
     }
@@ -217,7 +222,7 @@ extension BackupWalkthroughTests {
         app.buttons["shared-line"].tap()
         snap("u06-geteiltes-album")
         closeSheet()
-        app.navigationBars.buttons.firstMatch.tap()
+        leavePage(app)
 
         select(1)
         app.buttons["album"].tap()
@@ -243,6 +248,50 @@ extension BackupWalkthroughTests {
         let folder = try XCTUnwrap(place) + "/"
         try FileManager.default.moveItem(atPath: folder + name + ".part", toPath: folder + name + ".cmd")
         return try read(name + ".out")
+    }
+
+    /// The panels that open from photos and albums. Starts with the album open and ends there.
+    @MainActor private func panels(album: String, page: (String) throws -> Void) rethrows {
+        func press(_ id: String) {
+            let button = app.buttons.matching(identifier: id).allElementsBoundByIndex.last { $0.isHittable }
+            XCTAssertNotNil(button, id)
+            button?.tap()
+            sleep(1)
+        }
+        frontGrid.cells.element(boundBy: 0).tap()
+        XCTAssert(app.buttons["comments"].waitForExistence(timeout: 10))
+        press("comments")
+        try page("kommentare")
+        closeSheet()
+        goBack()
+        leavePage(app)
+        sleep(1)
+        press("plus")
+        XCTAssert(app.textFields["album-name"].waitForExistence(timeout: 5))
+        try page("neues-album")
+        closeSheet()
+        press("tab-photos")
+        grid.cells.element(boundBy: 0).tap()
+        XCTAssert(app.buttons["album"].waitForExistence(timeout: 10))
+        press("album")
+        XCTAssert(app.buttons["new-album"].waitForExistence(timeout: 10))
+        try page("hinzufuegen")
+        closeSheet()
+        press("delete")
+        XCTAssert(app.alerts.firstMatch.waitForExistence(timeout: 10))
+        try page("loeschfrage")
+        let cancel = app.alerts.buttons.matching(NSPredicate(format: "label IN {'Abbrechen', 'Cancel'}")).firstMatch
+        // With very large text the question scrolls.
+        for _ in 0..<4 where !cancel.isHittable { app.alerts.firstMatch.swipeUp() }
+        cancel.tap()
+        sleep(1)
+        app.buttons.matching(NSPredicate(format: "label IN {'Mehr', 'More'}")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label IN {'Datum ändern', 'Change Date'}")).firstMatch.tap()
+        XCTAssert(app.datePickers.firstMatch.waitForExistence(timeout: 5))
+        try page("datum")
+        closeSheet()
+        goBack()
+        openAlbum(album)
     }
 
     /// Every main page in light and dark, to look at. Best with real photos in the library.
@@ -272,7 +321,7 @@ extension BackupWalkthroughTests {
         XCTAssert(app.descendants(matching: .any)["link-url"].firstMatch.waitForExistence(timeout: 20))
         isQuiet = false
         defer { XCUIDevice.shared.appearance = .light }
-        for isDark in [false, true] {
+        for isDark in ProcessInfo.processInfo.environment["ONLY_LIGHT"] == nil ? [false, true] : [false] {
             // The first change after the phone has started can get lost.
             for _ in 0..<3 {
                 XCUIDevice.shared.appearance = isDark ? .dark : .light
@@ -286,19 +335,23 @@ extension BackupWalkthroughTests {
             func open(_ id: String) {
                 let button = app.buttons[id].firstMatch
                 XCTAssert(button.waitForExistence(timeout: 15), id)
-                for _ in 0..<8 where !button.isHittable { app.swipeUp(velocity: .slow) }
+                for _ in 0..<8 where !button.isHittable || button.frame.midY > app.frame.maxY - 50 { app.swipeUp(velocity: .slow) }
                 button.tap()
                 sleep(1)
+            }
+            // At the edge there is no room for two fingers.
+            func middle() -> XCUIElement? {
+                grid.cells.allElementsBoundByIndex.min { hypot($0.frame.midX - app.frame.midX, $0.frame.midY - app.frame.midY) < hypot($1.frame.midX - app.frame.midX, $1.frame.midY - app.frame.midY) }
             }
             XCTAssert(grid.cells.firstMatch.waitForExistence(timeout: 20))
             sleep(3)
             page("01-fotos")
-            grid.cells.element(boundBy: 3).pinch(withScale: 0.4, velocity: -2)
+            middle()?.pinch(withScale: 0.4, velocity: -2)
             page("02-fotos-klein")
-            grid.cells.element(boundBy: 12).pinch(withScale: 3, velocity: 3)
+            middle()?.pinch(withScale: 3, velocity: 3)
             sleep(1)
             grid.cells.element(boundBy: 0).press(forDuration: 0.7)
-            for index in 1..<4 { grid.cells.element(boundBy: index).tap() }
+            for index in 1..<min(4, grid.cells.count) { grid.cells.element(boundBy: index).tap() }
             page("03-auswahl")
             launch(german + ["-mapAccepted", "YES"])
             XCTAssert(grid.cells.firstMatch.waitForExistence(timeout: 20))
@@ -319,6 +372,7 @@ extension BackupWalkthroughTests {
             open("link-Oma")
             page("10-link")
             closeSheet()
+            panels(album: "Sommer am See") { page("21-\($0)") }
             launch(german + ["-mapAccepted", "YES"])
             open("tab-search")
             page("11-suche")
@@ -525,8 +579,16 @@ extension BackupWalkthroughTests {
         XCUIDevice.shared.press(.home)
         sleep(1)
         app.activate()
-        app.buttons["tab-albums"].tap()
-        tap("inbox", timeout: 30)
+        // While the albums are open nothing new pushes them down, so not before something has arrived.
+        let inbox = app.buttons["inbox"].firstMatch
+        for _ in 0..<10 where !inbox.exists {
+            app.buttons["tab-photos"].tap()
+            sleep(3)
+            app.buttons["tab-albums"].tap()
+            sleep(1)
+        }
+        XCTAssert(app.buttons.matching(NSPredicate(format: "identifier == 'inbox' AND NOT label ENDSWITH ' 0' AND NOT value == '0'")).firstMatch.waitForExistence(timeout: 30))
+        tap("inbox")
         XCTAssert(app.buttons["guest-file"].firstMatch.waitForExistence(timeout: 20))
         sleep(2)
         snap("v10-eingang")
@@ -540,7 +602,7 @@ extension BackupWalkthroughTests {
         app.buttons.matching(NSPredicate(format: "label == 'Ablehnen' AND identifier != 'reject-file'")).firstMatch.tap()
         XCTAssert(app.staticTexts["Nichts im Eingang"].waitForExistence(timeout: 30))
         snap("v12-eingang-leer")
-        app.navigationBars.buttons.firstMatch.tap()
+        leavePage(app)
 
         // Trusted contact.
         app.buttons["menu"].firstMatch.tap()
@@ -594,7 +656,7 @@ extension BackupWalkthroughTests {
         goBack()
 
         _ = try read("trusted", timeout: 400)
-        app.navigationBars.buttons.firstMatch.tap()
+        leavePage(app)
         app.buttons["menu"].firstMatch.tap()
         tap("menu-account")
         tap("account-trusted")
@@ -614,6 +676,39 @@ extension BackupWalkthroughTests {
         app.buttons["Anfragen"].firstMatch.tap()
         XCTAssert(app.descendants(matching: .any)["form-error"].firstMatch.waitForExistence(timeout: 20))
         snap("w04-abgelehnt")
+    }
+
+    /// Not a test: fills an empty simulator, so that somebody can look at the app. Leaves the account in a note.
+    @MainActor func testPrepareForLooking() throws {
+        continueAfterFailure = false
+        let environment = ProcessInfo.processInfo.environment
+        try XCTSkipIf(address == nil || environment["PREPARE_NOTE"] == nil)
+        isQuiet = true
+        launch()
+        let mark = UUID().uuidString.lowercased().prefix(4)
+        let person = try setUpAccount(email: "anna-\(mark)@example.org")
+        app.terminate()
+        launch()
+        let email = "ansehen-\(mark)@example.org"
+        let words = try setUpBackup(email: email, timeout: 900)
+        let note = ["E-Mail: \(email)", "Passwort: \(password)", "Recovery Key: \(words.joined(separator: " "))", "Anna: \(person)"].joined(separator: "\n")
+        try note.write(toFile: XCTUnwrap(environment["PREPARE_NOTE"]), atomically: true, encoding: .utf8)
+        closeSheet()
+        createAlbum("Wochenende in München", photos: 6)
+        openAlbum("Wochenende in München")
+        tap("share-album")
+        tap("invite-person")
+        type(person, into: "person-email")
+        app.segmentedControls.buttons["Auch hinzufügen"].tap()
+        tap("find-person")
+        app.swipeUp()
+        tap("code-equal", timeout: 20)
+        tap("send-invite", timeout: 20)
+        XCTAssert(app.buttons["person-\(person)"].waitForExistence(timeout: 30))
+        tap("new-link")
+        type("Oma", into: "link-label")
+        tap("create-link")
+        XCTAssert(app.descendants(matching: .any)["link-url"].firstMatch.waitForExistence(timeout: 20))
     }
 
     /// The pages of sharing in every look, with pictures and an audit of each.
@@ -663,7 +758,7 @@ extension BackupWalkthroughTests {
             func open(_ id: String) {
                 let button = app.buttons[id].firstMatch
                 XCTAssert(button.waitForExistence(timeout: 15), "\(look.name) \(id)")
-                for _ in 0..<8 where !button.isHittable { app.swipeUp(velocity: .slow) }
+                for _ in 0..<8 where !button.isHittable || button.frame.midY > app.frame.maxY - 50 { app.swipeUp(velocity: .slow) }
                 button.tap()
                 sleep(1)
             }
@@ -689,7 +784,8 @@ extension BackupWalkthroughTests {
             open("auto-share")
             try page("7-automatisch")
             closeSheet()
-            app.navigationBars.buttons.firstMatch.tap()
+            try panels(album: "Sommer am See") { try page("10-\($0)") }
+            leavePage(app)
             app.buttons.matching(identifier: "menu").allElementsBoundByIndex.first { $0.isHittable }?.tap()
             open("menu-people")
             try page("8-personen")

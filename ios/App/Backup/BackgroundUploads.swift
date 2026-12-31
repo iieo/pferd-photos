@@ -40,6 +40,8 @@ nonisolated final class BackgroundUploads: NSObject, URLSessionDataDelegate, Sen
         }
     }
 
+    @MainActor var isSending: Bool { get async { await !Self.session.allTasks.isEmpty } }
+
     @MainActor func cancelAll() async {
         for task in await Self.session.allTasks { task.cancel() }
     }
@@ -58,7 +60,8 @@ nonisolated final class BackgroundUploads: NSObject, URLSessionDataDelegate, Sen
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         Task { @MainActor in
             _ = await Account.shared.openSession()
-            await Account.shared.engine.finishParts()
+            await Account.shared.engine.saveInBackground(until: .now + .seconds(22))
+            BackgroundWork.schedule()
             Self.onFinished?()
             Self.onFinished = nil
         }
@@ -69,6 +72,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         BackgroundWork.register()
         BackgroundUploads.shared.connect()
+        Notices.shared.listen()
         Account.shared.start()
         return true
     }
@@ -78,13 +82,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
+/// Asks the system to start the app from time to time. When that happens is up to the system.
 enum BackgroundWork {
     private static var name: String { Bundle.main.bundleIdentifier ?? "app" }
+    /// Minutes, but only while charging.
     private static var backup: String { "\(name).backup" }
+    /// Minutes, also on battery. The system rarely agrees to that.
+    private static var catchUp: String { "\(name).catchup" }
+    /// About half a minute, at times when the person usually opens the app.
     private static var refresh: String { "\(name).refresh" }
 
     static func register() {
-        for identifier in [backup, refresh] {
+        for identifier in [backup, catchUp, refresh] {
             BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
                 nonisolated(unsafe) let task = task
                 MainActor.assumeIsolated { run(task) }
@@ -94,37 +103,66 @@ enum BackgroundWork {
 
     static func schedule() {
         let savesPhotos = Account.shared.isSignedIn && Account.shared.engine.settings.isOn
-        guard savesPhotos || PhotoIndex.shared.isOn && !PhotoIndex.shared.isFinished else { return }
-        let resumesAt = Account.shared.engine.resumesAt
+        let looksForNews = Notices.shared.isOn
+        guard savesPhotos || looksForNews || PhotoIndex.shared.isOn && !PhotoIndex.shared.isFinished else { return }
+        // Before that the server takes nothing.
+        let resumesAt = Account.shared.engine.resumesAt ?? .distantPast
         let long = BGProcessingTaskRequest(identifier: backup)
         long.requiresNetworkConnectivity = savesPhotos
         long.requiresExternalPower = true
         long.earliestBeginDate = resumesAt
-        if !savesPhotos { return (try? BGTaskScheduler.shared.submit(long)) ?? () }
-        let short = BGAppRefreshTaskRequest(identifier: refresh)
-        short.earliestBeginDate = max(.now + 60 * 60, resumesAt ?? .distantPast)
-        for request in [long, short] { try? BGTaskScheduler.shared.submit(request) }
+        var requests: [BGTaskRequest] = [long]
+        if savesPhotos {
+            let onBattery = BGProcessingTaskRequest(identifier: catchUp)
+            onBattery.requiresNetworkConnectivity = true
+            onBattery.earliestBeginDate = max(.now + 2 * 60 * 60, resumesAt)
+            let short = BGAppRefreshTaskRequest(identifier: refresh)
+            short.earliestBeginDate = max(.now + 15 * 60, resumesAt)
+            requests += [onBattery, short]
+        }
+        if looksForNews, !savesPhotos {
+            let short = BGAppRefreshTaskRequest(identifier: refresh)
+            short.earliestBeginDate = .now + 60 * 60
+            requests.append(short)
+        }
+        for request in requests { try? BGTaskScheduler.shared.submit(request) }
     }
 
     static func cancel() { BGTaskScheduler.shared.cancelAllTaskRequests() }
 
+    private final class Time { var isOver = false }
+
     private static func run(_ task: BGTask) {
+        let end = task is BGAppRefreshTask ? ContinuousClock.now + .seconds(25) : nil
+        let isCharging = task.identifier == backup
+        let time = Time()
         schedule()
-        let isLong = task is BGProcessingTask
-        let work = Task {
-            if await Account.shared.openSession() != nil {
-                await Account.shared.syncOnce()
-                await Account.shared.engine.runInBackground()
-            }
-            if isLong, !Task.isCancelled { await PhotoIndex.shared.runInBackground() }
-            task.setTaskCompleted(success: true)
-        }
         task.expirationHandler = {
             Task { @MainActor in
+                time.isOver = true
                 PhotoIndex.shared.appWentToBackground()
-                await Account.shared.engine.appWentToBackground()
-                work.cancel()
+                FaceIndex.shared.appWentToBackground()
+                Account.shared.engine.stopInBackground()
             }
         }
+        Task {
+            if end == nil { await ShareIntake.shared.run() }
+            if await Account.shared.openSession() != nil {
+                await limited(to: .seconds(end == nil ? 60 : 6)) { await Account.shared.syncOnce() }
+                if !time.isOver { await limited(to: .seconds(end == nil ? 60 : 4)) { await Notices.shared.look() } }
+                if !time.isOver { await Account.shared.engine.saveInBackground(until: end) }
+                if !time.isOver { await Notices.shared.backupChanged() }
+            }
+            if isCharging, !time.isOver { await PhotoIndex.shared.runInBackground() }
+            if isCharging, !time.isOver { await FaceIndex.shared.runInBackground() }
+            task.setTaskCompleted(success: !time.isOver)
+        }
+    }
+
+    /// A slow server must not use up the time for the photos. The work itself goes on.
+    private static func limited(to time: Duration, _ work: @escaping @MainActor () async -> Void) async {
+        let limit = Task { try? await Task.sleep(for: time) }
+        Task { await work(); limit.cancel() }
+        await limit.value
     }
 }

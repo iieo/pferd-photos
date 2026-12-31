@@ -12,24 +12,28 @@ import UIKit
         return book
     }
 
+    private func find(_ words: [String], in book: NoteBook) async -> Set<String> {
+        Set(await book.hits(words.map(SearchWords.patterns), meaning: "").filter { $0.kind == .all }.map(\.id))
+    }
+
     @Test func findsMotifsInBothLanguages() async {
         let book = await book([
             PhotoNote(id: "dog", motifs: ["animal", "dog", "husky"]), PhotoNote(id: "cake", motifs: ["cake"]), PhotoNote(id: "kitchen", motifs: ["kitchen_room"]),
             PhotoNote(id: "house", motifs: ["house_single"]), PhotoNote(id: "sky", motifs: ["blue_sky"]),
         ])
-        for word in ["hund", "hunde", "dog", "dogs", "husky", "tier"] { #expect(await book.search([word]) == ["dog"], "\(word)") }
-        #expect(await book.search(["kuchen"]) == ["cake"])
-        #expect(await book.search(["kuche"]) == ["cake", "kitchen"])
-        #expect(await book.search(["hauser"]) == ["house"])
-        #expect(await book.search(["blauer", "himmel"]) == ["sky"])
-        #expect(await book.search(["hund", "himmel"]).isEmpty)
-        #expect(await book.search(["dampflok"]).isEmpty)
+        for word in ["hund", "hunde", "dog", "dogs", "husky", "tier"] { #expect(await find([word], in: book) == ["dog"], "\(word)") }
+        #expect(await find(["kuchen"], in: book) == ["cake"])
+        #expect(await find(["kuche"], in: book) == ["kitchen"])
+        #expect(await find(["hauser"], in: book) == ["house"])
+        #expect(await find(["blauer", "himmel"], in: book) == ["sky"])
+        #expect(await find(["hund", "himmel"], in: book).isEmpty)
+        #expect(await find(["dampflok"], in: book).isEmpty)
     }
 
     @Test func findsTextNamesAndPlaces() async {
         let place = Places.shared.words(latitude: 48.137, longitude: 11.575)
         let book = await book([PhotoNote(id: "note", text: "Rechnung Nr. 4711\nBrötchen", name: "IMG_1234.HEIC", place: place)])
-        for word in ["rechnung", "4711", "brotchen", "1234", "munchen", "munich", "bayern", "deutschland", "germany"] { #expect(await book.search([word]) == ["note"], "\(word)") }
+        for word in ["rechnung", "4711", "brotchen", "1234", "munchen", "munich", "bayern", "deutschland", "germany"] { #expect(await find([word], in: book) == ["note"], "\(word)") }
     }
 
     @Test func placesWorkEverywhere() {
@@ -39,18 +43,17 @@ import UIKit
         #expect(Places.shared.words(latitude: 90, longitude: 180) == nil)
     }
 
-    @Test func everyMotifHasAGermanWord() { #expect(SearchWords.german.count == 1303) }
-
-    @Test func separatesDatesFromWords() {
-        let german = Locale(identifier: "de_DE")
-        func parse(_ text: String) -> SearchQuery? { SearchQuery.parse(text, years: 2020...2026, locale: german) }
-        let query = parse("Hunde am Strand im Juni 2024")
-        #expect(query?.terms == ["hunde", "strand"])
-        #expect(query?.dates.count == 1)
-        #expect(parse("Rechnung 12")?.terms == ["rechnung", "12"])
-        #expect(parse("Videos Größe")?.terms == ["grosse"])
-        #expect(parse("in der") == nil)
+    @Test func exactLeavesOutWhatOnlyLooksLikeIt() throws {
+        var typed = SearchQuery(kinds: [.videos], terms: [["hund"]], meaning: "hund")
+        typed.others = [SearchQuery(meaning: "hund"), SearchQuery(terms: [["mund"]], meaning: "mund")]
+        let exact = try #require(typed.exact)
+        #expect(exact == SearchQuery(kinds: [.videos], terms: [["hund"]], others: [SearchQuery(terms: [["mund"]])]))
+        #expect(SearchQuery(meaning: "hund").exact == nil)
+        #expect(SearchQuery(kinds: [.videos]).exact == SearchQuery(kinds: [.videos]))
+        #expect(SearchQuery(meaning: "hund", others: [SearchQuery(terms: [["hund"]])]).exact == SearchQuery(terms: [["hund"]]))
     }
+
+    @Test func everyMotifHasAGermanWord() { #expect(SearchWords.german.count == 1303) }
 
     @Test func notesAreEncryptedAndSurviveACutFile() throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -89,8 +92,10 @@ import UIKit
         await book.choose("a", of: ["a", "b", "c"])
         stacks = await book.stacks()
         #expect(stacks.top(of: ["a", "b", "c"], favorites: ["c"]) == "a")
-        await book.dissolve(["a", "b", "c"])
+        let best = await book.dissolve(["a", "b", "c"])
         #expect(await book.stacks().groups.isEmpty)
+        await book.join(["a", "b", "c"], best: best)
+        #expect(await book.stacks() == stacks)
     }
 
     @Test(.enabled(if: PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized)) func burstsAreWhole() async throws {

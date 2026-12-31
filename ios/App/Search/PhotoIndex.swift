@@ -91,11 +91,12 @@ final class PhotoIndex {
         let everything = await library.everything()
         let jobs = await NoteBook.shared.plan(everything, formerNames: library.formerNames).filter { !unreadable.contains($0.item.id) }
         guard !Task.isCancelled else { return }
-        let new = jobs.count(where: \.isNew)
+        let new = jobs.count { $0.isNew || $0.isWithoutMeaning }
         total = everything.count
         done = total - new
         isFinished = false
         await look(at: jobs)
+        await reader.rest()
         guard !Task.isCancelled, !needsRun else { return }
         await showStacks()
         guard done >= total else { return }
@@ -111,7 +112,7 @@ final class PhotoIndex {
         func save() async {
             guard !results.isEmpty else { return }
             await NoteBook.shared.finish(results)
-            done += results.count { $0.note != nil }
+            done += results.count { $0.note != nil || !$0.meanings.isEmpty }
             results = []
             lastSave = .now
             revision += 1
@@ -123,11 +124,12 @@ final class PhotoIndex {
                 waitsForWifi = true
                 continue
             }
-            if status != .working, job.isNew { status = .working }
+            let counts = job.isNew || job.isWithoutMeaning
+            if status != .working, counts { status = .working }
             let started = ContinuousClock.now
             if let result = await reader.read(job) { results.append(result) } else {
                 unreadable.insert(job.item.id)
-                if job.isNew { done += 1 }
+                if counts { done += 1 }
             }
             if lastSave.duration(to: .now) > .seconds(2) || results.count >= 50 { await save() }
             await rest(started)
@@ -138,10 +140,10 @@ final class PhotoIndex {
 
     /// Reading text takes much longer than looking, so most pictures wait for the charger.
     private func readTexts() async {
-        guard isCharging, let library else { return }
+        guard Self.isCharging, let library else { return }
         var results: [PictureReader.Result] = []
         for id in await NoteBook.shared.withoutText() where !unreadable.contains(id) {
-            guard isCharging, !needsRun, await canContinue() else { break }
+            guard Self.isCharging, !needsRun, await canContinue() else { break }
             guard let item = await library.list(.items(ids: [id])).items(withIDs: [id]).first else { continue }
             if item.backup != nil, Account.shared.engine.isConnectionLimited { continue }
             if let result = await reader.readText(item) { results.append(result) } else { unreadable.insert(id) }
@@ -160,28 +162,28 @@ final class PhotoIndex {
     /// On battery it works only half of the time, so the phone stays cool and other things stay quick.
     private func rest(_ started: ContinuousClock.Instant) async {
         let isWarm = ProcessInfo.processInfo.thermalState != .nominal
-        guard isWarm || !isCharging else { return }
+        guard isWarm || !Self.isCharging else { return }
         try? await Task.sleep(for: started.duration(to: .now) * (isWarm ? 3 : 1))
     }
 
     /// Waits while the phone needs a break. `false` when the work should end.
     private func canContinue() async -> Bool {
         while !Task.isCancelled {
-            guard let pause else { return true }
+            guard let pause = Self.pause else { return true }
             if status != .paused(pause) { status = .paused(pause) }
             try? await Task.sleep(for: .seconds(5))
         }
         return false
     }
 
-    private var pause: Pause? {
+    static var pause: Pause? {
         if ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue { return .warm }
         if ProcessInfo.processInfo.isLowPowerModeEnabled, !isCharging { return .lowPower }
         if UIDevice.current.batteryState == .unplugged, UIDevice.current.batteryLevel < 0.2 { return .battery }
         return nil
     }
 
-    private var isCharging: Bool {
+    static var isCharging: Bool {
         #if targetEnvironment(simulator)
         true
         #else
@@ -197,9 +199,14 @@ final class PhotoIndex {
         library?.use(await NoteBook.shared.stacks())
     }
 
-    func dissolve(_ ids: [String]) async {
-        await NoteBook.shared.dissolve(ids)
+    func dissolve(_ ids: [String]) async -> Receipts.Undo {
+        let best = await NoteBook.shared.dissolve(ids)
         await showStacks()
+        return { [self] in
+            await NoteBook.shared.join(ids, best: best)
+            await showStacks()
+            return nil
+        }
     }
 
     func choose(_ best: String, of ids: [String]) async {

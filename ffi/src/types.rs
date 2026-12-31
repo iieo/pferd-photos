@@ -4,13 +4,15 @@
 use photo_client::{
     AccountInfo, Added, AlbumEdit, AlbumHold, AlbumInfo, AlbumMember, AlbumRole, AutoShare,
     BackgroundPart, Camera, ClaimedAccount, ClientConfig, ClientError, CodePurpose, Comment,
-    Contact, DetectedFace, DeviceSession, Face, FaceBox, FaceChange, FaceRef, FileDetails,
-    FileEdit, FileKind, FileLocation, Header, InboxFile, Like, LocalFile, LocalFileState, Location,
+    Contact, DetectedFace, DeviceSession, Face, FaceAction, FaceAnswer, FaceBox, FaceChange,
+    FaceEdit, FaceGrouping, FaceProgress, FaceRef, FaceUndo, FaceVectors, FileDetails, FileEdit,
+    FileKind, FileLocation, Header, InboxFile, Like, LocalFile, LocalFileState, Location,
     LocationEdit, MediaKind, NewLink, PasskeyInfo, PasskeyRequest, Person, Queued,
-    RecoveryKeyState, Registration, RegistrationProof, SectionBy, ServerDetails, Setting,
-    SharedLink, SsoRequest, SsoStatus, Stack, StackSource, SyncSummary, TakenAt, Television,
-    TimelineItem, TimelineScope, TimelineSection, Trust, TrustedAccount, TrustedContactChange,
-    TrustedContactInfo, UploadRequest, UploadState, UploadStatus, UploadSummary,
+    RecoveryKeyState, Registration, RegistrationProof, SavedEdit, SectionBy, ServerDetails,
+    Setting, SharedLink, SsoRequest, SsoStatus, Stack, StackSource, SyncSummary, TakenAt,
+    Television, TimelineItem, TimelineScope, TimelineSection, Trust, TrustedAccount,
+    TrustedContactChange, TrustedContactInfo, UploadRequest, UploadState, UploadStatus,
+    UploadSummary,
 };
 
 #[uniffi::remote(Record)]
@@ -202,6 +204,8 @@ pub struct FileDetails {
     pub camera: Option<Camera>,
     /// Only for own files.
     pub location: Option<Location>,
+    /// Only for own files.
+    pub saved_edit: Option<SavedEdit>,
     /// Otherwise it could tell a location and cannot be put into shared albums or links.
     /// Its kind is not known completely, or it is damaged.
     pub is_location_removed: bool,
@@ -213,6 +217,17 @@ pub struct FileDetails {
     pub is_favorite: bool,
     pub is_archived: bool,
     pub album_ids: Vec<String>,
+}
+
+/// How a photo was edited, to open the edit again later. Nobody else gets it.
+#[uniffi::remote(Record)]
+pub struct SavedEdit {
+    /// In the app's own format, which should name its version. At most
+    /// `Session::max_saved_edit_bytes`.
+    pub data: String,
+    /// The unchanged photo, a file of its own. `None` if it was deleted for good, and as long
+    /// as this device does not know it.
+    pub original_file_id: Option<String>,
 }
 
 #[uniffi::remote(Record)]
@@ -455,13 +470,18 @@ pub struct Stack {
     pub source: StackSource,
 }
 
+/// Someone on photos. Without a name it is a group of similar faces.
 #[uniffi::remote(Record)]
 pub struct Person {
     pub id: String,
     pub name: Option<String>,
     pub is_ignored: bool,
+    /// The chosen face. `None` if there is none, or if it is gone or bad.
     pub cover: Option<FaceRef>,
     pub file_count: u32,
+    pub face_count: u32,
+    /// Who this is not. For a group: suggestions that were turned down.
+    pub rejected_person_ids: Vec<String>,
 }
 
 #[uniffi::remote(Record)]
@@ -492,27 +512,45 @@ pub struct Face {
     pub file_id: String,
     pub area: FaceBox,
     pub score: f64,
-    pub embedding: Vec<f32>,
     /// Already follows merged people.
     pub person_id: Option<String>,
     pub by_user: bool,
+    /// Already follows merged people.
     pub rejected_person_ids: Vec<String>,
+    /// Not to be used for comparing. The photo still belongs to the person.
     pub is_bad: bool,
 }
 
-/// What the app decides about one face.
+/// Faces of one model with what they are compared by.
+#[uniffi::remote(Record)]
+pub struct FaceVectors {
+    pub faces: Vec<Face>,
+    /// Numbers per face.
+    pub dimensions: u32,
+    /// `dimensions` numbers for each of `faces` in the same order, as float32, little endian.
+    pub values: Vec<u8>,
+    /// Pass it on to get the next ones. `None` at the end.
+    pub next_after: Option<String>,
+}
+
+#[uniffi::remote(Record)]
+pub struct FaceProgress {
+    pub scanned: u32,
+    pub total: u32,
+}
+
+/// What a person decides about one face. For the grouping see `Session::group_faces`.
 #[uniffi::remote(Enum)]
 pub enum FaceChange {
-    /// `by_user` is false for assignments made by the grouping on this device.
     Assign {
         person_id: String,
-        by_user: bool,
     },
-    /// Takes the face out of its person and remembers that it does not belong there.
+    /// Remembers that the face is not this person. Takes it out only if it is with them, a
+    /// face in another group stays there.
     Reject {
         person_id: String,
     },
-    /// Undoes `Reject`.
+    /// Undoes `Reject`, but does not put the face back.
     AllowAgain {
         person_id: String,
     },
@@ -520,6 +558,47 @@ pub enum FaceChange {
     SetBad {
         is_bad: bool,
     },
+}
+
+#[uniffi::remote(Record)]
+pub struct FaceEdit {
+    pub face: FaceRef,
+    pub change: FaceChange,
+}
+
+/// Faces the grouping on this device puts together.
+#[uniffi::remote(Record)]
+pub struct FaceGrouping {
+    /// `None` for a new group.
+    pub person_id: Option<String>,
+    pub faces: Vec<FaceRef>,
+}
+
+#[uniffi::remote(Enum)]
+pub enum FaceAction {
+    /// The group is this person.
+    Existing { person_id: String },
+    /// The group is someone new.
+    New { name: String },
+    /// Nobody the person wants to name.
+    Ignore,
+}
+
+/// The answer to "Who is this?".
+#[uniffi::remote(Record)]
+pub struct FaceAnswer {
+    pub group_id: String,
+    /// These get a group each, which is never the one from the answer. The grouping sorts them.
+    pub left_out: Vec<FaceRef>,
+    pub action: FaceAction,
+}
+
+/// Takes a change back, see `Session::undo_faces`. Only for as long as the app runs.
+#[uniffi::remote(Record)]
+pub struct FaceUndo {
+    /// Set if faces were left out or removed: the group of the first one.
+    pub new_group_id: Option<String>,
+    pub steps_json: String,
 }
 
 #[uniffi::remote(Record)]
@@ -603,6 +682,9 @@ pub struct UploadRequest {
     /// its own.
     #[uniffi(default)]
     pub caption: Option<String>,
+    /// A photo that is already in the library keeps its own, see `Session::set_saved_edit`.
+    #[uniffi(default)]
+    pub saved_edit: Option<SavedEdit>,
 }
 
 #[uniffi::remote(Enum)]
@@ -846,6 +928,8 @@ pub enum ClientError {
     /// The local database cannot be read anymore. Nothing was deleted. Signing in again replaces
     /// it, and everything the server has comes back.
     DatabaseDamaged,
+    /// `Session::set_face_search` was not called, or all face data was deleted on any device.
+    FaceSearchOff,
     /// After `Session::close` or `Session::sign_out`. The account may still be signed in.
     Closed,
 }

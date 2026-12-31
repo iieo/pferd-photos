@@ -30,6 +30,7 @@ nonisolated struct BackupSettings: Codable, Equatable, Sendable {
         UserDefaults.standard.removeObject(forKey: noticesKey)
         UserDefaults.standard.removeObject(forKey: leftOutKey)
         UserDefaults.standard.removeObject(forKey: SyncNews.key)
+        UserDefaults.standard.removeObject(forKey: BackgroundNote.key)
     }
 }
 

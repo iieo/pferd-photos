@@ -558,6 +558,8 @@ impl Session {
                 Ok(())
             })?;
         }
+        // The photos are deleted by now. If this fails, the next upload run does it.
+        let _ = self.tidy_edits().await;
         Ok(())
     }
 
@@ -682,6 +684,7 @@ mod tests {
             content_id: Some(*hasher.finish().as_bytes()),
             location: None,
             removed: Some(crate::encoding::to_base64(&found.removed.to_bytes())),
+            edit: None,
         };
         let attempt = |private: &Private, content: &[u8]| {
             std::fs::write(&path, content).unwrap();

@@ -8,14 +8,19 @@ struct GridScreen: View {
     @Binding var isSelecting: Bool
     var album: Album?
     var bottomInset: CGFloat = 20
-    /// Scrolls along above the newest photos.
+    /// Scrolls along above the newest photos. Has to stay while selecting, see `restsWhileSelecting`.
     var top: AnyView?
+    /// Of what the screen takes away while selecting. What takes its place is as tall, so the photos stay under the finger.
+    var headerHeight: CGFloat = 60
+    /// Stays between the heading and the photos.
+    var above: AnyView?
     var onTopSection: (TimelineSection?) -> Void = { _ in }
 
     @State private var selection: Set<String> = []
     @State private var opened: OpenedPhoto?
     @State private var actions = PhotoActions()
     @State private var asksForever = false
+    @State private var batch = EditBatch()
     @Environment(Account.self) private var account
     @Environment(BackupEngine.self) private var engine
 
@@ -24,22 +29,28 @@ struct GridScreen: View {
     var body: some View {
         PhotoGrid(
             list: list, columns: $columns, selection: $selection, isSelecting: $isSelecting,
-            bottomInset: isSelecting ? 20 : bottomInset, top: top,
+            bottomInset: bottomInset, top: top,
             unsaved: engine.settings.isOn ? engine.unsaved.union(engine.leftOut) : [],
-            onOpen: { opened = OpenedPhoto(id: list.item(at: $0).id) },
+            onOpen: { Receipts.shared.clear(); opened = OpenedPhoto(id: list.item(at: $0).id) },
             onTopSection: onTopSection)
         .ignoresSafeArea(edges: isSelecting ? [] : .bottom)
-        .safeAreaInset(edge: .top, spacing: 0) { if isSelecting { selectionHeader } }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                if isSelecting { selectionHeader }
+                above
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { if isSelecting { selectionBar } }
         .fullScreenCover(item: $opened) { PhotoPager(list: list, startID: $0.id, album: album) }
         .photoActions(actions)
-        .confirmationDialog("Endgültig löschen?", isPresented: $asksForever, titleVisibility: .visible) {
+        .editBatch(batch)
+        .alert("Endgültig löschen?", isPresented: $asksForever) {
             Button("Endgültig löschen", role: .destructive) { actions.deleteForever(selected) { isSelecting = false } }
             Button("Abbrechen", role: .cancel) {}
         } message: {
             Text("Was endgültig gelöscht ist, lässt sich nicht wiederherstellen.")
         }
-        .onChange(of: isSelecting) { if !isSelecting { selection = [] } }
+        .onChange(of: isSelecting) { if isSelecting { Receipts.shared.clear() } else { selection = [] } }
         .onChange(of: list.version) { keepExistingSelection() }
     }
 
@@ -47,18 +58,22 @@ struct GridScreen: View {
         HStack {
             Text("\(selection.count) ausgewählt")
                 .font(.brand(24, .semibold, relativeTo: .title2))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .accessibilityAddTraits([.isHeader, .updatesFrequently])
             Spacer()
-            if account.isSignedIn, list.source != .trash, !hasForeign { more }
-            Button("Fertig") { isSelecting = false }
-                .font(.brand(17, .semibold))
+            if showsMore { more }
+            Button { isSelecting = false } label: { Text("Fertig").font(.brand(17, .semibold)).lineLimit(1).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
                 .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, 16)
-        .frame(minHeight: 60)
+        .padding(.vertical, 4)
+        .frame(minHeight: headerHeight)
         .background(Theme.background)
     }
+
+    private var showsMore: Bool { (account.isSignedIn || EditClipboard.shared.look != nil) && list.source != .trash && !hasForeign }
 
     private var selectionBar: some View {
         VStack(spacing: 6) {
@@ -77,11 +92,7 @@ struct GridScreen: View {
     private var removeItem: [ActionBar.Item] {
         guard let album, album.canAdd else { return [] }
         return [.init(icon: "rectangle.stack.badge.minus", label: "Aus Album", id: "remove") {
-            let items = selected
-            actions.run {
-                try await album.remove(items)
-                isSelecting = false
-            }
+            actions.removeFromAlbum(selected, album) { isSelecting = false }
         }]
     }
 
@@ -112,6 +123,9 @@ struct GridScreen: View {
             if items.contains(where: { $0.backup != nil }) {
                 Button("In Fotos sichern", systemImage: "square.and.arrow.down") { actions.saveToLibrary(items) { isSelecting = false } }
             }
+            if EditBatch.canUse(items) {
+                Button("Bearbeitung einsetzen", systemImage: "doc.on.clipboard") { batch.ask(items) { isSelecting = false } }
+            }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 20, weight: .medium)).frame(width: 44, height: 44).contentShape(.rect)
         }
@@ -130,4 +144,9 @@ struct GridScreen: View {
         let existing = Set(selected.map(\.id))
         if existing != selection { selection = existing }
     }
+}
+
+extension View {
+    /// For what stands above the photos. It keeps its room, or the photos would jump.
+    func restsWhileSelecting(_ isSelecting: Bool) -> some View { disabled(isSelecting).opacity(isSelecting ? 0.4 : 1) }
 }

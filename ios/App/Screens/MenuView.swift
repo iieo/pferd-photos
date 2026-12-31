@@ -2,20 +2,26 @@ import PhotoClient
 import SwiftUI
 
 struct MenuView: View {
-    enum Page: Hashable { case trusted, trustedFind, trustedCode(String), trustedDays(String), trustedAccess(String), changeKey(TrustedContactChange), autoShare, backup, freeSpace, account, words, newKey, devices, password, passkeys, organization, deleteAccount, setup, resumeSetup, about, licenses, memories, photoImport, people, findPerson, safetyCode(String) }
+    enum Page: Hashable { case trusted, trustedFind, trustedCode(String), trustedDays(String), trustedAccess(String), changeKey(TrustedContactChange), autoShare, backup, freeSpace, account, words, newKey, devices, password, passkeys, organization, deleteAccount, setup, resumeSetup, about, licenses, memories, photoImport, people, findPerson, safetyCode(String), lock, notices, faces }
 
     @Binding var columns: Int
     @Environment(PhotoLibrary.self) private var library
     @Environment(Account.self) private var account
     @Environment(\.openURL) private var openURL
-    @State private var pages: [Page] = []
+    @State private var pages: [Page]
+
+    /// A notification can lead right to one of the pages.
+    init(columns: Binding<Int>, first: Page? = nil) {
+        _columns = columns
+        pages = first.map { [$0] } ?? []
+    }
 
     var body: some View {
         switch pages.last {
         case .setup: SetupView { pages.removeLast() }
         case .resumeSetup: SetupView(resuming: true) { pages.removeLast() }
         default:
-            SidebarPage(title: title, page: pages, back: pages.isEmpty ? nil : { pages.removeLast() }) { content }
+            PanelPage(title: title, page: pages, back: pages.isEmpty ? nil : { pages.removeLast() }) { content }
         }
     }
 
@@ -38,11 +44,14 @@ struct MenuView: View {
         case .licenses: "Lizenzen"
         case .memories: "Rückblicke"
         case .photoImport: "Importieren"
-        case .people: "Personen"
+        case .people: "Kontakte"
         case .trusted, .trustedDays, .trustedAccess: "Vertrauensperson"
         case .findPerson, .trustedFind: "Person suchen"
         case .safetyCode, .trustedCode: "Sicherheitscode"
         case .autoShare: "Automatisch teilen"
+        case .lock: "Sperre"
+        case .notices: "Mitteilungen"
+        case .faces: "Gesichter"
         }
     }
 
@@ -72,6 +81,9 @@ struct MenuView: View {
         case .trustedAccess(let id): TrustedAccessPage(id: id) { pages.removeLast() }
         case .changeKey(let change): NewRecoveryKeyPage(change: change)
         case .autoShare: AutoShareList()
+        case .lock: LockPage()
+        case .notices: NoticesPage()
+        case .faces: FaceSettingsPage { open(.setup) }
         case .findPerson: FindPersonPage { pages[pages.count - 1] = .safetyCode($0) }
         case .safetyCode(let id): VStack(alignment: .leading, spacing: 8) {
             NameRow(id: id)
@@ -96,7 +108,7 @@ struct MenuView: View {
                     Line()
                 }
                 if account.isUsable {
-                    row("person.2", "Personen", .people)
+                    row("person.2", "Kontakte", .people)
                     Line()
                     if !AutoSharing.shared.rules.isEmpty {
                         row("rectangle.stack.badge.play", "Automatisch teilen", .autoShare)
@@ -121,8 +133,17 @@ struct MenuView: View {
             Line()
             IndexToggle()
             Line()
+            if FaceComparer.isAvailable {
+                row("person.crop.square", "Gesichter", .faces)
+                Line()
+            }
             row("clock.arrow.circlepath", "Rückblicke", .memories)
-            Spacer(minLength: 0)
+            Line()
+            row("lock", "Sperre", .lock)
+            if account.isUsable {
+                Line()
+                row("bell", "Mitteilungen", .notices)
+            }
             SectionTitle(text: "App").padding(.vertical, -5)
             Button { open(.photoImport) } label: { RowLabel(icon: "square.and.arrow.down", title: "Importieren", value: ImportRun.shared.isBusy ? String(localized: "Läuft") : ImportRun.shared.canResume ? String(localized: "Angehalten") : "") }
                 .accessibilityIdentifier("menu-import")
@@ -149,7 +170,7 @@ struct MenuView: View {
     private var setupCard: some View {
         Button { open(.setup) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Image(systemName: "arrow.up.circle").font(.system(size: 18, weight: .medium)).accessibilityHidden(true)
+                Image(systemName: "arrow.up.circle").font(.system(size: 18, weight: .medium)).frame(width: 24).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Sicherung einrichten").font(.brand(17, .semibold))
                     Text("Bisher liegen deine Fotos nur in der Mediathek. Sichere sie verschlüsselt auf deinem Server.")
@@ -189,6 +210,6 @@ private struct AboutView: View {
     }
 
     private func link(_ title: LocalizedStringKey, _ url: URL) -> some View {
-        Link(title, destination: url).font(.brand(16, .semibold)).underline().frame(minHeight: 44)
+        Link(destination: url) { Text(title).font(.brand(16, .semibold)).underline().frame(minHeight: 44).contentShape(.rect) }
     }
 }

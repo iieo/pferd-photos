@@ -57,7 +57,7 @@ private struct Choices: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
-        if typeSize.isAccessibilitySize { content.pickerStyle(.menu).padding(.leading, -12).frame(maxWidth: .infinity, alignment: .leading) } else { content.pickerStyle(.segmented) }
+        if typeSize.isAccessibilitySize { content.pickerStyle(.menu).dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.leading, -12).frame(maxWidth: .infinity, alignment: .leading) } else { content.pickerStyle(.segmented) }
     }
 }
 

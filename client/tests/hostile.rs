@@ -21,6 +21,11 @@ use photo_core::NewAccount;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+#[path = "hostile/edits.rs"]
+mod edits;
+#[path = "hostile/faces.rs"]
+mod faces;
+
 /// Answers one request (429 with the time to wait, and an error if it has a scope), or leaves it to the defaults below.
 type Rule = Box<dyn Fn(&Request) -> Option<(u16, Value)> + Send>;
 
@@ -397,6 +402,7 @@ fn upload(path: &std::path::Path) -> UploadRequest {
         live_partner_id: None,
         local_id: Some("local".to_owned()),
         caption: None,
+        saved_edit: None,
     }
 }
 
@@ -980,6 +986,46 @@ async fn stopping_does_not_wait_for_the_next_attempt() {
     assert_eq!(summary.unwrap().waiting, 1);
     assert!(start.elapsed() < std::time::Duration::from_secs(10));
     assert_eq!(session.uploads().unwrap()[0].next_attempt_at, None);
+}
+
+/// Otherwise a slow connection uses up the seconds in which parts go to the system.
+#[tokio::test]
+async fn stopping_breaks_off_a_part_that_is_on_its_way() {
+    let setup = setup().await;
+    let session = &setup.session;
+    accept_uploads(&setup, |_| None);
+    let part = format!("PUT /v1/uploads/{:032x}/parts/0", 1);
+    setup.mock.0.lock().unwrap().held.push(part.clone());
+    let id = queue(&setup, "a").await;
+    let start = std::time::Instant::now();
+    let (summary, ()) = tokio::join!(session.run_uploads(None), async {
+        while setup.mock.count(&part) == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        session.stop_uploads();
+    });
+    let summary = summary.unwrap();
+    assert_eq!((summary.finished, summary.waiting), (0, 1));
+    assert!(start.elapsed() < std::time::Duration::from_secs(10));
+    let waiting = session.uploads().unwrap();
+    assert_eq!(waiting[0].file_id, id);
+    assert_eq!(waiting[0].state, UploadState::Waiting);
+    assert_eq!(waiting[0].next_attempt_at, None);
+
+    // The queue is free at once, and nothing of the part counts as sent.
+    setup.mock.rule(|request| {
+        request
+            .line
+            .starts_with("GET /v1/uploads/")
+            .then_some((404, Value::Null))
+    });
+    assert!(
+        !session
+            .take_background_parts(u64::MAX)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// The server as it should be for albums: knows people by address, takes members and keys.

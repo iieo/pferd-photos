@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A labelled field in the look of the sheets.
+/// A labelled field in the look of the panels.
 struct FormField: View {
     enum Kind { case email, person, password, newPassword, code, address, words, plain }
 
@@ -48,7 +48,7 @@ struct FormField: View {
             if let note { Text(note).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted).accessibilityHidden(true) }
         }
         .onAppear { if atFirst == nil { atFirst = text } }
-        .holdsSidebar(!text.isEmpty && text != atFirst ?? text)
+        .holdsPanel(!text.isEmpty && text != atFirst ?? text)
     }
 
     @ViewBuilder
@@ -102,7 +102,7 @@ struct WorkButton: View {
             .accessibilityIdentifier(id)
         }
         .onAppear { if startsAtOnce { start() } }
-        .holdsSidebar(isWorking)
+        .holdsPanel(isWorking)
     }
 
     private func start() {

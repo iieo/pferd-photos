@@ -64,10 +64,11 @@ impl Session {
             let (owner, is_own, meta, private, uploaded_at, trashed_at) = row;
             let document = Document::parse(meta.ok_or(ClientError::Decrypt)?.as_bytes())?;
             let meta = FileMeta::read(&document)?;
-            let location = private
+            let private = private
                 .map(|private| Document::parse(private.as_bytes()))
                 .transpose()?
-                .and_then(|private| Private::read(&private).location);
+                .map(|private| Private::read(&private))
+                .unwrap_or_default();
             let mut statement = c.prepare_cached("SELECT kind FROM blobs WHERE file_id = ?")?;
             let available = statement
                 .query_map([id], |row| row.get::<_, String>(0))?
@@ -90,7 +91,8 @@ impl Session {
                 duration_ms: meta.duration_ms,
                 caption: meta.caption,
                 camera: meta.camera,
-                location,
+                location: private.location,
+                saved_edit: private.edit.map(|edit| edit.shown(c)).transpose()?,
                 is_location_removed: meta.is_location_removed,
                 original_bytes: FileMeta::plaintext_len(&document, Kind::Original),
                 available,
@@ -167,16 +169,14 @@ impl Session {
                     document.set_or_remove("tz_offset_min", taken.tz_offset_min);
                 }
                 if let Some(location) = &edit.location {
-                    let mut private = session
-                        .open_private(id, document)?
-                        .unwrap_or_else(Document::new);
-                    private.check_writable()?;
                     let location = match location {
                         LocationEdit::Set { location } => Some(location),
                         LocationEdit::Remove => None,
                     };
-                    Private::write(&mut private, location);
-                    document.set("private", session.seal_private(id, &private)?);
+                    session.change_private(id, document, |private| {
+                        Private::write(private, location);
+                        Ok(())
+                    })?;
                 }
                 Ok(())
             })

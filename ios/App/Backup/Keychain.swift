@@ -1,11 +1,16 @@
 import Foundation
 import Security
 
-/// The master key with the session token, and the key of the search notes. Nothing else in the app stores them.
-/// `AfterFirstUnlock` because the backup also runs while the phone is locked, `ThisDeviceOnly` keeps
-/// them out of device backups and iCloud Keychain.
+/// The master key with the session token, the key of the search notes and that of the list of locked albums. Nothing else in the
+/// app stores them. `AfterFirstUnlock` because the backup also runs while the phone is locked, `ThisDeviceOnly` keeps them out
+/// of device backups and iCloud Keychain.
 nonisolated enum Keychain {
-    enum Item: String { case session = "backup-session", search = "search-notes" }
+    enum Item: String {
+        case session = "backup-session", search = "search-notes", locks = "locked-albums"
+
+        /// The list of locked albums is part of a device backup. Without its key nobody would know after restoring what was locked.
+        fileprivate var access: CFString { self == .locks ? kSecAttrAccessibleAfterFirstUnlock : kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly }
+    }
 
     struct Failure: LocalizedError {
         let status: OSStatus
@@ -22,7 +27,7 @@ nonisolated enum Keychain {
 
     static func save(_ secret: Data, as item: Item = .session) throws {
         // What is there stays when the new one is not accepted.
-        let new: [CFString: Any] = [kSecValueData: secret, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        let new: [CFString: Any] = [kSecValueData: secret, kSecAttrAccessible: item.access]
         var status = SecItemUpdate(query(item) as CFDictionary, new as CFDictionary)
         if status == errSecItemNotFound { status = SecItemAdd(query(item).merging(new) { $1 } as CFDictionary, nil) }
         guard status == errSecSuccess else { throw Failure(status: status) }

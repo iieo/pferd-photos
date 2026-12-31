@@ -147,8 +147,9 @@ Bisher hat kein Mensch mit entsprechender Ausbildung dieses Format geprüft.
 
 ## Offene Punkte
 
-- Wer ein Foto bekommt, erfährt über `tz_offset_min` die Zeitzone der Aufnahme und über die Länge von
-  `private`, ob ein Ort hinterlegt ist. Das ist ein grober Hinweis auf den Ort.
+- Wer ein Foto bekommt, erfährt über `tz_offset_min` die Zeitzone der Aufnahme. Das ist ein grober Hinweis
+  auf den Ort. Die Länge von `private` ist auf Vielfache von 1024 Byte aufgefüllt und nennt nur die ungefähre
+  Größe. Bei Paketen aus älteren Versionen verrät sie noch, ob ein Ort hinterlegt ist.
 - `x-wing` ist laut Anbieter nie unabhängig geprüft worden, und der Standard ist noch ein Entwurf.
   Das Versionsbyte erlaubt einen späteren Wechsel.
 - Die Gegenprüfung in Python umfasst X-Wing, Ed25519, die Recovery-Wörter sowie `v1-state.json` und

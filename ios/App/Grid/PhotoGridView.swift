@@ -363,13 +363,14 @@ final class PhotoGridView: UIView {
     // MARK: Time
 
     private func title(of section: Int) -> String {
+        if let title = sections[section].title { return title }
         let start = sections[section].start
         return grouping == .day ? DateText.day(start) : DateText.month(start)
     }
 
     /// The full date does not fit into one line with very large text.
     private func shownTitle(of section: Int) -> String {
-        guard grouping == .day, traitCollection.preferredContentSizeCategory.isAccessibilityCategory else { return title(of: section) }
+        guard sections[section].title == nil, grouping == .day, traitCollection.preferredContentSizeCategory.isAccessibilityCategory else { return title(of: section) }
         return DateText.day(sections[section].start, isShort: true)
     }
 
@@ -380,7 +381,7 @@ final class PhotoGridView: UIView {
         guard first != topSection || first == nil else { return }
         topSection = first
         let section = first.map { sections[$0] }
-        handle.text = DateText.monthAndYear(section?.start)
+        handle.text = section?.title ?? DateText.monthAndYear(section?.start)
         // Reported after the current SwiftUI update, which must not change state itself.
         Task { onTopSection(section) }
     }

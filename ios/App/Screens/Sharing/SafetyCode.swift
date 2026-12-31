@@ -53,7 +53,7 @@ struct SafetyCodeView: View {
         .padding(16)
         .frame(maxWidth: .infinity)
         .background(Theme.pale, in: .rect(cornerRadius: 16))
-        Hint("Auf dem anderen Gerät steht der Code im Menü unter „Personen“.")
+        Hint("Auf dem anderen Gerät steht der Code im Menü unter „Kontakte“.")
         if isDifferent {
             FormError(text: String(localized: "Teile nichts mit diesem Konto. Entweder ist es das falsche, oder jemand will mitlesen. Prüft die Adresse und fragt den Betreiber."))
         } else if contact.trust != .verified {

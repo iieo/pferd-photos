@@ -51,10 +51,8 @@ struct InboxScreen: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .pageTop("Eingang")
         .background(Theme.background.ignoresSafeArea())
-        .navigationTitle("Eingang")
-        .navigationBarTitleDisplayMode(.inline)
         .task { await account.askServer() }
         .fullScreenCover(item: $opened) { file in GuestViewer(file: file) { message = $0 } }
         .alert("Nicht alles wird geteilt", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK", role: .cancel) {} } message: { Text(message ?? "") }
@@ -167,7 +165,7 @@ private struct GuestViewer: View {
                 return
             }
         }
-        .confirmationDialog(file.isUnreadable ? "Datei löschen?" : "Ablehnen?", isPresented: $asksToReject, titleVisibility: .visible) {
+        .alert(file.isUnreadable ? "Datei löschen?" : "Ablehnen?", isPresented: $asksToReject) {
             Button(file.isUnreadable ? "Löschen" : "Ablehnen", role: .destructive) { run { try await account.reject(file) } }
             Button("Abbrechen", role: .cancel) {}
         } message: { Text("Die Datei wird vom Server gelöscht.") }

@@ -42,6 +42,7 @@ final class BackupWalkthroughTests: XCTestCase {
     @MainActor func type(_ text: String, into id: String) {
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND elementType IN {49, 50, 52}", id)).firstMatch
         XCTAssert(field.waitForExistence(timeout: 10), id)
+        for _ in 0..<4 where field.frame.midY > app.frame.maxY - 60 { app.swipeUp(velocity: .slow) }
         field.tap()
         field.typeText(text)
     }
@@ -82,7 +83,7 @@ final class BackupWalkthroughTests: XCTestCase {
     }
 
     @MainActor func closeSheet() {
-        app.buttons.matching(NSPredicate(format: "label IN {'Schließen', 'Close'}")).firstMatch.tap()
+        leavePanel(app)
         sleep(1)
     }
 
@@ -105,7 +106,7 @@ final class BackupWalkthroughTests: XCTestCase {
     }
 
     /// Ends in the menu, with everything saved.
-    @discardableResult @MainActor func setUpBackup(timeout: TimeInterval = 180, waits: Bool = true) throws -> [String] {
+    @discardableResult @MainActor func setUpBackup(email chosen: String? = nil, timeout: TimeInterval = 180, waits: Bool = true) throws -> [String] {
         signOutIfNeeded()
         snap("b01-menue-ohne-konto")
         tap("setup-backup")
@@ -115,7 +116,7 @@ final class BackupWalkthroughTests: XCTestCase {
         XCTAssert(app.buttons["go-register"].waitForExistence(timeout: 15))
         snap("b03-konto")
         tap("go-register")
-        let email = "\(UUID().uuidString.lowercased().prefix(8))@example.org"
+        let email = chosen ?? "\(UUID().uuidString.lowercased().prefix(8))@example.org"
         type(email, into: "email")
         snap("b04-email")
         tap("send-code")
@@ -136,8 +137,7 @@ final class BackupWalkthroughTests: XCTestCase {
         snap("b06-woerter")
         let words = shownWords()
         XCTAssertEqual(words.filter { !$0.isEmpty }.count, 24)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)))
         sleep(1)
         XCTAssert(app.buttons["words-done"].exists, "The words never go away by accident")
         try answerQuiz(words)
@@ -273,9 +273,11 @@ final class BackupWalkthroughTests: XCTestCase {
         sleep(1)
         snap("c05-mehr")
         app.buttons["Archivieren"].firstMatch.tap()
-        XCTAssert(app.staticTexts["Ins Archiv gelegt"].waitForExistence(timeout: 10))
+        sleep(3)
         tap("delete")
-        app.buttons["In den Papierkorb legen"].firstMatch.tap()
+        XCTAssert(app.alerts["In den Papierkorb legen?"].waitForExistence(timeout: 10))
+        snap("c05b-papierkorb-frage")
+        app.alerts.buttons["In den Papierkorb legen"].tap()
         sleep(3)
         back()
 
@@ -307,7 +309,7 @@ final class BackupWalkthroughTests: XCTestCase {
         app.buttons["tab-albums"].tap()
         sleep(1)
         snap("c09-alben")
-        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Papierkorb' AND label CONTAINS '0'")).firstMatch.exists)
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Papierkorb' AND value == 'Leer'")).firstMatch.exists)
         app.buttons["tab-photos"].tap()
 
         cell("Foto").tap()
@@ -315,6 +317,38 @@ final class BackupWalkthroughTests: XCTestCase {
         app.buttons["In Fotos sichern"].firstMatch.tap()
         XCTAssert(app.staticTexts["In Fotos gesichert"].waitForExistence(timeout: 20))
         snap("c10-in-fotos")
+        back()
+
+        // From a locked album the copy would lie in the library without a lock, so it is asked for.
+        enroll()
+        let photo = grid.cells.matching(NSPredicate(format: "label BEGINSWITH 'Foto'")).element(boundBy: 2)
+        photo.tap()
+        tap("album")
+        // Albums of the device cannot take a photo that is only in the backup, so the name is asked for right away.
+        XCTAssert(app.textFields["album-name"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.segmentedControls.buttons["In der Sicherung"].exists)
+        type("Gesperrt in der Sicherung", into: "album-name")
+        app.buttons["Anlegen und hinzufügen"].tap()
+        XCTAssert(app.textFields["album-name"].firstMatch.waitForNonExistence(timeout: 20))
+        back()
+        app.buttons["tab-albums"].tap()
+        let tile = app.buttons["Gesperrt in der Sicherung"].firstMatch
+        for _ in 0..<8 where !(tile.exists && tile.isHittable) { app.swipeUp(velocity: .slow) }
+        tile.tap()
+        XCTAssert(pageTop(app, "Gesperrt in der Sicherung").waitForExistence(timeout: 5))
+        XCTAssert(frontGrid.cells.firstMatch.waitForExistence(timeout: 20))
+        app.buttons["Mehr"].firstMatch.tap()
+        app.buttons["Album sperren"].firstMatch.tap()
+        app.alerts.buttons["Sperren"].tap()
+        showFace()
+        frontGrid.cells.firstMatch.tap()
+        XCTAssert(app.buttons["share"].waitForExistence(timeout: 10))
+        app.buttons["Mehr"].firstMatch.tap()
+        app.buttons["In Fotos sichern"].firstMatch.tap()
+        XCTAssert(app.alerts["Ohne Sperre sichern?"].waitForExistence(timeout: 5))
+        snap("c11-ohne-sperre")
+        app.alerts.buttons["Abbrechen"].firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["In Fotos gesichert"].waitForExistence(timeout: 5))
     }
 
     /// Meant for a simulator with thousands of photos, says how long the backup and the start with it take.
@@ -345,7 +379,7 @@ final class BackupWalkthroughTests: XCTestCase {
         snap("h2-gescrollt")
     }
 
-    @MainActor func close() { app.buttons.matching(NSPredicate(format: "label IN {'Schließen', 'Close'}")).firstMatch.tap(); sleep(1) }
+    @MainActor func close() { closeSheet() }
 
     /// Needs the account of a test before.
     @MainActor func tour(_ prefix: String) {
@@ -423,9 +457,12 @@ final class BackupWalkthroughTests: XCTestCase {
         sleep(1)
         try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .trait, .elementDetection]) { issue in
             print("AUDIT \(page): \(issue.compactDescription) \(issue.element?.debugDescription.prefix(160) ?? "-")")
-            // Text without an element is what the sheet covers or cuts off. The number can be selected, which makes it
+            // Text without an element is what the panel covers or cuts off. The number can be selected, which makes it
             // count as a control, and the address is made up.
             guard let element = issue.element else { return true }
+            // The suggestions of the system above its keyboard.
+            let keyboard = self.app.keyboards.firstMatch
+            if keyboard.exists, element.frame.minY >= keyboard.frame.minY - 60 { return true }
             return element.identifier == "account-number" || element.label.hasSuffix("@example.org")
         }
     }
@@ -477,4 +514,26 @@ final class BackupWalkthroughTests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         try looks("g-quer", german)
     }
+}
+
+/// Out of whatever is open: a card has its own button, a page leads back level by level.
+/// The heading of a page inside a tab, with its buttons.
+@MainActor func pageTop(_ app: XCUIApplication, _ title: String? = nil) -> XCUIElement {
+    let tops = app.descendants(matching: .any).matching(identifier: "page-top")
+    return (title.map { tops.containing(NSPredicate(format: "label == %@", $0)) } ?? tops).firstMatch
+}
+
+@MainActor func leavePage(_ app: XCUIApplication) {
+    pageTop(app).buttons.matching(NSPredicate(format: "label IN {'Zurück', 'Back'}")).firstMatch.tap()
+}
+
+@MainActor func leavePanel(_ app: XCUIApplication) {
+    let close = app.buttons.matching(NSPredicate(format: "label IN {'Schließen', 'Close'}")).firstMatch
+    let page = app.descendants(matching: .any)["full-page"].firstMatch
+    if close.exists { return close.tap() }
+    for _ in 0..<6 where page.exists {
+        app.buttons.matching(NSPredicate(format: "label IN {'Zurück', 'Back'}")).firstMatch.tap()
+        sleep(1)
+    }
+    XCTAssertFalse(page.exists)
 }

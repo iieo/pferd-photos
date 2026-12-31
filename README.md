@@ -7,14 +7,14 @@ A private photo library for family and friends that you host yourself. Photos an
 <p>
   <img src="docs/screenshots/photos.jpg" width="24%" alt="Photo timeline grouped by day in the light theme">
   <img src="docs/screenshots/photos-dark.jpg" width="24%" alt="Photo timeline in the dark theme">
-  <img src="docs/screenshots/info.jpg" width="24%" alt="Photo details, opened by swiping up">
-  <img src="docs/screenshots/album.jpg" width="24%" alt="Shared album">
+  <img src="docs/screenshots/edit.jpg" width="24%" alt="Editing the exposure of a photo">
+  <img src="docs/screenshots/menu.jpg" width="24%" alt="Menu with the state of the backup">
 </p>
 <p>
   <img src="docs/screenshots/share.jpg" width="24%" alt="Sharing an album with people and links">
   <img src="docs/screenshots/search.jpg" width="24%" alt="Search with memories and categories">
   <img src="docs/screenshots/map.jpg" width="24%" alt="Map of all photos">
-  <img src="docs/screenshots/free-space.jpg" width="24%" alt="Freeing up space on the iPhone">
+  <img src="docs/screenshots/backup.jpg" width="24%" alt="Backup settings">
 </p>
 
 ## What it does
@@ -23,7 +23,11 @@ A private photo library for family and friends that you host yourself. Photos an
 - **Backup:** photos, videos, Live Photos and bursts, also in the background. The original is always kept.
 - **Free up space:** removes photos from the iPhone only after the server has confirmed every part of them.
 - **Sharing:** albums with people, links with an expiry date and password, uploads from guests, comments, likes and a TV view. The location of a photo is not included.
-- **Search:** by subject, text, place and date. It runs on the device.
+- **Search:** by subject, text, place and date, in German and English. It runs on the device.
+- **People:** finds faces on the device, once you turn it on. Name people, see all their photos and who appears with whom.
+- **Editing:** light, crop, redaction and drawing for photos, trimming for videos. The original is kept.
+- **Locked albums:** open only with Face ID or the device passcode and are never shared automatically.
+- **Clean up:** large videos, blurred pictures, old screenshots and exact duplicates.
 - **Import:** from Google Takeout, Ente Photos exports or a folder.
 
 ## Security

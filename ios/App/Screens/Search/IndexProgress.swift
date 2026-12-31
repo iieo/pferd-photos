@@ -32,23 +32,34 @@ struct IndexProgress: View {
 /// Switches the look at contents off and forgets everything it found.
 struct IndexToggle: View {
     @Environment(PhotoIndex.self) private var index
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var asksToForget = false
 
     var body: some View {
-        Toggle(isOn: Binding(get: { index.isOn }, set: { index.setOn($0) })) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Inhalte erkennen").font(.brand(16, .medium))
-                Text(detail).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
+        Toggle(isOn: Binding(get: { index.isOn }, set: { if $0 { index.setOn(true) } else { asksToForget = true } })) {
+            HStack(spacing: 14) {
+                if !typeSize.isAccessibilitySize { Image(systemName: "text.viewfinder").font(.system(size: 18, weight: .medium)).frame(width: 24).accessibilityHidden(true) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Inhalte erkennen").font(.brand(16, .medium))
+                    Text(detail).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
+                }
             }
         }
         .toggleStyle(InkToggleStyle())
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .accessibilityIdentifier("content-search")
+        .alert("„Inhalte erkennen“ ausschalten?", isPresented: $asksToForget) {
+            Button("Ausschalten", role: .destructive) { index.setOn(false) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Deine Fotos bleiben. Gelöscht wird, was die App über sie herausgefunden hat: Motive, Orte und Text im Bild und welche Bilder unscharf sind. Stapel lösen sich auf, auch deine Auswahl darin geht verloren. Nach dem Einschalten werden alle Fotos neu durchgesehen.")
+        }
     }
 
     private var detail: LocalizedStringKey {
         #if targetEnvironment(simulator)
-        "Für Suche und Stapel, nur auf diesem Gerät. Motive erkennt nur ein echtes iPhone, nicht der Simulator."
+        "Für Suche und Stapel, nur auf diesem Gerät. Schlagwörter zu Motiven gibt es nur auf einem echten iPhone, nicht im Simulator."
         #else
         "Für Suche und Stapel, nur auf diesem Gerät."
         #endif

@@ -4,9 +4,9 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use crate::{
-    ClientError, Result, Session, db,
+    ClientError, Result, Session,
     encoding::Id,
-    records,
+    faces, records,
     sync::PRIVATE,
     types::{FileKind, SectionBy, TimelineItem, TimelineScope, TimelineSection},
 };
@@ -259,16 +259,8 @@ impl Session {
                     rows
                 }
                 TimelineScope::Person { person_id } => {
-                    let people = records::merged_ids(c, Id::parse(person_id)?)?;
-                    let mut files = HashSet::new();
-                    for person in people {
-                        files.extend(db::ids(
-                            c,
-                            "SELECT DISTINCT file_id FROM faces WHERE person = ? AND bad = 0",
-                            [person],
-                        )?);
-                    }
-                    let mut rows = select(c, "own AND trashed_at IS NULL", [])?;
+                    let files = faces::files_of(c, Id::parse(person_id)?)?;
+                    let mut rows = select(c, "trashed_at IS NULL", [])?;
                     rows.retain(|row| files.contains(&row.id));
                     rows
                 }

@@ -27,18 +27,15 @@ struct ConfirmForm: View {
     private struct WrongPassword: LocalizedError { var errorDescription: String? { String(localized: "Dieses Passwort stimmt nicht.") } }
 }
 
-struct ConfirmSheet: View {
+struct ConfirmCard: View {
     let then: () -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Environment(PanelControl.self) private var panel
 
     var body: some View {
-        SheetPage(title: "Passwort bestätigen") {
+        CardPage(title: "Passwort bestätigen") {
             VStack(alignment: .leading, spacing: 16) {
                 Hint("Das lässt sich nicht rückgängig machen. Bestätige, dass du es bist.")
-                ConfirmForm {
-                    dismiss()
-                    then()
-                }
+                ConfirmForm { panel.close(then: then) }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -50,7 +47,7 @@ struct AccountPage: View {
     let open: (MenuView.Page) -> Void
     @Environment(Account.self) private var account
     @Environment(BackupEngine.self) private var engine
-    @Environment(SidebarControl.self) private var sidebar
+    @Environment(PanelControl.self) private var panel
     @State private var info: AccountInfo?
     @State private var asksToSignOut = false
 
@@ -106,8 +103,8 @@ struct AccountPage: View {
         }
         .buttonStyle(.plain)
         .task { info = try? await account.openSession()?.account() }
-        .confirmationDialog("Abmelden?", isPresented: $asksToSignOut, titleVisibility: .visible) {
-            Button("Abmelden", role: .destructive) { Task { await account.signOut(); sidebar.close() } }
+        .alert("Abmelden?", isPresented: $asksToSignOut) {
+            Button("Abmelden", role: .destructive) { Task { await account.signOut(); panel.close() } }
             Button("Abbrechen", role: .cancel) {}
         } message: {
             engine.unsaved.isEmpty
@@ -142,8 +139,8 @@ struct DevicesPage: View {
                         }
                         Spacer(minLength: 0)
                         if !device.isCurrent {
-                            Button("Abmelden") { leaving = device }
-                                .font(.brand(15, .semibold)).buttonStyle(.plain).frame(minHeight: 44)
+                            Button { leaving = device } label: { Text("Abmelden").font(.brand(15, .semibold)).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                                .buttonStyle(.plain)
                                 .accessibilityLabel("\(device.deviceName) abmelden")
                         }
                     }
@@ -157,7 +154,7 @@ struct DevicesPage: View {
             }
         }
         .task { await load() }
-        .confirmationDialog("Gerät abmelden?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { device in
+        .alert("Gerät abmelden?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), presenting: leaving) { device in
             Button("Abmelden", role: .destructive) { signOut(device) }
             Button("Abbrechen", role: .cancel) {}
         } message: { device in
@@ -241,8 +238,8 @@ struct PasskeysPage: View {
                         Text(Date(milliseconds: passkey.createdAt), format: .dateTime.day().month().year()).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)
-                    Button("Entfernen") { run { try await account.openSession()?.removePasskey(id: passkey.id) } }
-                        .font(.brand(15, .semibold)).buttonStyle(.plain).frame(minHeight: 44)
+                    Button { run { try await account.openSession()?.removePasskey(id: passkey.id) } } label: { Text("Entfernen").font(.brand(15, .semibold)).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                        .buttonStyle(.plain)
                         .accessibilityLabel("Passkey \(passkey.name) entfernen")
                 }
             }

@@ -297,6 +297,7 @@ fn request(path: &Path, albums: &[&str]) -> UploadRequest {
         live_partner_id: None,
         local_id: Some(format!("local-{name}")),
         caption: None,
+        saved_edit: None,
     }
 }
 
@@ -946,29 +947,33 @@ async fn two_devices_agree_after_working_offline() {
         embedding: vec![0.5, -0.25],
     };
     for device in [&phone, &tablet] {
+        device.set_face_search(true).unwrap();
         device
             .save_faces(&files[0], "model-1", &[face(0.1), face(0.5)])
             .unwrap();
     }
     let faces = tablet.faces_in_file(&files[0]).unwrap();
     assert_eq!(faces, phone.faces_in_file(&files[0]).unwrap());
-    assert_eq!(faces[0].embedding, [0.5, -0.25]);
+    let vectors = tablet.face_vectors("model-1", None, 100).unwrap();
+    assert_eq!((&vectors.faces, vectors.dimensions), (&faces, 2));
     let face_ref = |index: usize| FaceRef {
         file_id: files[0].clone(),
         face_id: faces[index].id.clone(),
     };
     let anna = phone.create_person(Some("Anna")).unwrap();
-    let guess = phone.create_person(None).unwrap();
-    let assign = |person_id: &str, by_user| FaceChange::Assign {
-        person_id: person_id.to_owned(),
-        by_user,
+    phone
+        .change_faces(&[FaceEdit {
+            face: face_ref(0),
+            change: FaceChange::Assign {
+                person_id: anna.clone(),
+            },
+        }])
+        .unwrap();
+    let grouping = FaceGrouping {
+        person_id: None,
+        faces: vec![face_ref(1)],
     };
-    phone
-        .change_face(&face_ref(0), &assign(&anna, true))
-        .unwrap();
-    phone
-        .change_face(&face_ref(1), &assign(&guess, false))
-        .unwrap();
+    let guess = phone.group_faces(&[grouping]).unwrap().remove(0).unwrap();
     phone.set_setting("theme", "\"dark\"").unwrap();
     tablet.set_setting("wifi_only", "true").unwrap();
     tablet.set_favorite(&files[2..3], true).unwrap();
@@ -992,7 +997,12 @@ async fn two_devices_agree_after_working_offline() {
         assert_eq!(people.len(), 2);
         assert!(people.iter().all(|person| person.file_count == 1));
     }
-    tablet.merge_people(&guess, &anna).unwrap();
+    let answer = FaceAnswer {
+        group_id: guess.clone(),
+        left_out: Vec::new(),
+        action: FaceAction::Existing { person_id: anna },
+    };
+    tablet.answer_faces(&answer).unwrap();
     tablet.dissolve_stack(&stack).unwrap();
     tablet.sync().await.unwrap();
     phone.sync().await.unwrap();
@@ -1005,6 +1015,7 @@ async fn two_devices_agree_after_working_offline() {
     tablet.sync().await.unwrap();
     assert!(tablet.people().unwrap().is_empty());
     assert!(tablet.all_faces().unwrap().is_empty());
+    assert!(!tablet.is_face_search_on().unwrap());
 }
 
 #[tokio::test]

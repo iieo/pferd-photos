@@ -26,13 +26,85 @@ struct MemoryRow: View {
     let hide: () -> Void
 
     var body: some View {
+        SuggestionRow(cover: memory.cover, title: memory.title, detail: "\(memory.count) Fotos", hideLabel: "Heute ausblenden", id: "memory", open: open, hide: hide)
+    }
+}
+
+/// What stands above the newest photos, never more than one thing. The photos wait for it only for a moment.
+/// What is found later is for the next opening, so nothing moves under a finger.
+struct TopLine {
+    enum Entry { case trip(Trip), memory(TodayMemory, day: String) }
+
+    static let patience = Duration.milliseconds(300)
+
+    private(set) var shown: Entry?
+    /// The photos can appear.
+    private(set) var isReady = false
+    private var takesNew = true
+    private var trip: Trip?
+    private var memory: (found: TodayMemory, day: String)?
+    private var hasTrip = false
+    private var hasMemory = false
+
+    mutating func found(_ new: Trip?) {
+        (trip, hasTrip) = (new, true)
+        if case .trip(let old) = shown, new == nil || new?.id == old.id { shown = new.map(Entry.trip) }
+        settle()
+    }
+
+    mutating func found(_ new: TodayMemory?, day: String) {
+        (memory, hasMemory) = (new.map { ($0, day) }, true)
+        if case .memory(_, let shownDay) = shown {
+            // Yesterday's line stays until the next opening.
+            if let new { shown = .memory(new, day: day) } else if shownDay == day { shown = nil }
+        }
+        settle()
+    }
+
+    /// A setting has changed, the page for that covers the photos.
+    mutating func startOver() { takesNew = true }
+
+    mutating func stopWaiting() { if takesNew { choose() } }
+
+    /// Nobody sees the photos now, so what was found in the meantime can take its place.
+    mutating func leave() { if isReady { choose() } }
+
+    mutating func close() {
+        switch shown {
+        case .trip: trip = nil
+        case .memory: memory = nil
+        case nil: break
+        }
+        shown = nil
+    }
+
+    private mutating func settle() { if takesNew, hasTrip, hasMemory { choose() } }
+
+    private mutating func choose() {
+        (takesNew, isReady) = (false, true)
+        // A trip is the rarer of both.
+        shown = trip.map(Entry.trip) ?? memory.map { .memory($0.found, day: $0.day) }
+    }
+}
+
+/// One quiet line above the newest photos, with a way to be rid of it.
+struct SuggestionRow: View {
+    let cover: PhotoItem?
+    let title: String
+    let detail: LocalizedStringKey
+    let hideLabel: LocalizedStringKey
+    let id: String
+    let open: () -> Void
+    let hide: () -> Void
+
+    var body: some View {
         HStack(spacing: 0) {
             Button(action: open) {
                 HStack(spacing: 12) {
-                    Thumbnail(item: memory.cover, pixels: 200).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 12))
+                    Thumbnail(item: cover, pixels: 200).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 12))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(memory.title).font(.brand(16, .semibold))
-                        Text("\(memory.count) Fotos").font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
+                        Text(title).font(.brand(16, .semibold)).multilineTextAlignment(.leading)
+                        Text(detail).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)
                 }
@@ -40,11 +112,11 @@ struct MemoryRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("memory")
+            .accessibilityIdentifier(id)
             Button(action: hide) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.muted).frame(width: 44, height: 44).contentShape(.rect) }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Heute ausblenden")
-                .accessibilityIdentifier("hide-memory")
+                .accessibilityLabel(hideLabel)
+                .accessibilityIdentifier("hide-\(id)")
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .padding(.leading, 10)
@@ -57,25 +129,11 @@ struct MemoryRow: View {
     }
 }
 
-/// All photos of this day in earlier years, from the overview or from the widget.
-struct MemoryScreen: View {
-    let source: PhotoSource
-    let title: String
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            PhotoListScreen(source: source, title: title, close: { dismiss() })
-        }
-        .tint(Theme.ink)
-        .foregroundStyle(Theme.ink)
-    }
-}
-
 struct MemoryPage: View {
     @AppStorage(MemoryPictures.overviewKey) private var isInOverview = true
     @AppStorage(MemoryPictures.widgetKey) private var isInWidget = true
     @AppStorage("memoryHiddenOn") private var hiddenOn = ""
+    @AppStorage(Trip.settingKey) private var suggestsTrips = true
     @Environment(PhotoLibrary.self) private var library
 
     var body: some View {
@@ -85,6 +143,8 @@ struct MemoryPage: View {
             Line()
             toggle("Im Widget", $isInWidget)
             Hint("Für das Widget legt die App verkleinerte Bilder der nächsten zwei Wochen ab. Schaltest du es aus, werden sie gelöscht.").padding(16)
+            toggle("Reisealben vorschlagen", $suggestsTrips)
+            Hint("Nach ein paar Tagen weit weg von deinen üblichen Orten schlägt die App ein Album vor. Das erkennt nur dieses Gerät.").padding(.horizontal, 16).padding(.top, 10)
         }
         .onChange(of: isInOverview) { hiddenOn = "" }
         .onChange(of: isInWidget) {

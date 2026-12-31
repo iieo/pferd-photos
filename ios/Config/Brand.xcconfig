@@ -28,3 +28,18 @@ APP_LINK_SCHEME = pferdphotos
 APP_PASSKEY_DOMAIN =
 APP_ENTITLEMENTS = Config/App.entitlements
 // APP_ENTITLEMENTS = Config/Passkeys.entitlements
+
+// Finding people in photos needs a model that is not part of the project, scripts/face-model.sh gets it.
+// Its license is not settled, see README.md, so what is given to others leaves it out. Without it
+// nothing about faces appears in the app.
+APP_FACE_MODEL = YES
+APP_FACE_MODEL[config=Release] = NO
+APP_FACE_MODEL_LEFT_OUT_NO = FaceModel.mlpackage
+
+// Finding photos by what they show, asked for in German or English, needs models that are not part of
+// the project, scripts/meaning-model.sh gets them. Without them the search looks for words only.
+APP_MEANING_MODEL = YES
+APP_MEANING_MODEL_LEFT_OUT_NO = MeaningPictures.mlpackage MeaningTexts.mlpackage MeaningWords.txt
+
+EXCLUDED_SOURCE_FILE_NAMES = .gitignore $(APP_FACE_MODEL_LEFT_OUT_$(APP_FACE_MODEL)) $(APP_MEANING_MODEL_LEFT_OUT_$(APP_MEANING_MODEL))
+COREML_CODEGEN_LANGUAGE = None

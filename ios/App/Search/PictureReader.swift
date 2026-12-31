@@ -12,19 +12,25 @@ actor PictureReader {
         var older: Pair?
         var newer: Pair?
         var text: String?
+        var blur: Float?
+        /// One for a photo, some for a video.
+        var meanings: [[Float]] = []
     }
 
     private static let pixels: CGFloat = 512
     private static let pixelsForText: CGFloat = 1600
     /// Neighbours are compared, so the last few looks are needed again.
     private var recent: [(id: String, look: PhotoAnalyzer.Look)] = []
+    private var meaning: PictureMeaning?
 
     /// `nil` when the picture cannot be loaded now, for example because it is only in iCloud.
     func read(_ job: NoteBook.Job) async -> Result? {
+        guard job.needsLook else { return await readMissing(job) }
         guard let look = await look(at: job.item) else { return nil }
-        var result = Result(id: job.item.id)
+        var result = Result(id: job.item.id, blur: look.blur)
+        if job.isWithoutMeaning, let image = await Self.picture(of: job.item, pixels: Self.pixels) { result.meanings = await meanings(of: job.item, image) }
         if job.isNew {
-            var note = PhotoNote(id: job.item.id, version: job.version, motifs: look.motifs, hash: look.hash, score: look.score)
+            var note = PhotoNote(id: job.item.id, version: job.version, motifs: look.motifs, hash: look.hash, score: look.score, blur: look.blur)
             await describe(job.item, &note)
             let isScreenshot = job.item.asset?.mediaSubtypes.contains(.photoScreenshot) == true
             if isScreenshot || !PhotoAnalyzer.motifsWithText.isDisjoint(with: look.motifs) { note.text = await text(in: job.item) }
@@ -34,6 +40,27 @@ actor PictureReader {
         if let newer = job.newer { result.newer = await compare(look, newer) }
         return result
     }
+
+    /// Notes from before blur or meaning were looked at get only that.
+    private func readMissing(_ job: NoteBook.Job) async -> Result? {
+        guard let image = await Self.picture(of: job.item, pixels: Self.pixels) else { return nil }
+        var result = Result(id: job.item.id)
+        if job.isWithoutBlur { result.blur = autoreleasepool { Sharpness.blur(of: image) } ?? -1 }
+        if job.isWithoutMeaning { result.meanings = await meanings(of: job.item, image) }
+        return result.blur == nil && result.meanings.isEmpty ? nil : result
+    }
+
+    private func meanings(of item: PhotoItem, _ image: CGImage) async -> [[Float]] {
+        guard let file = Meaning.pictures else { return [] }
+        if meaning == nil { meaning = try? PictureMeaning(file) }
+        guard let meaning else { return [] }
+        var images = [image]
+        if case .device(let asset) = item, item.isVideo { images += await VideoFrames.some(of: asset, pixels: Self.pixels) }
+        return images.compactMap { image in autoreleasepool { try? meaning.numbers(for: image) } }
+    }
+
+    /// Gives the memory of the model back.
+    func rest() { (meaning, recent) = (nil, []) }
 
     func readText(_ item: PhotoItem) async -> Result? {
         guard let text = await text(in: item) else { return nil }
@@ -72,7 +99,7 @@ actor PictureReader {
         }
     }
 
-    private static func picture(of item: PhotoItem, pixels: CGFloat) async -> CGImage? {
+    static func picture(of item: PhotoItem, pixels: CGFloat) async -> CGImage? {
         switch item {
         case .backup(let photo): return await BackupMedia.image(for: photo, pixels: pixels)?.cgImage
         case .device(let asset):

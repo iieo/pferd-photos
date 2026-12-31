@@ -210,6 +210,52 @@ struct BackupServerTests {
         await account.signOut()
     }
 
+    /// With the photos of the simulator, faces come from the test. What the app finds itself is in FaceWalkthroughTests.
+    @Test(.timeLimit(.minutes(10))) func forgetsFacesOnEveryDevice() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "second-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (email, _) = try await register()
+        account.engine.settings.isOn = true
+        try await waitUntilSaved("backup")
+        let session = try #require(account.session)
+        let files = try await BackupSnapshot.photos(session, .library).prefix(2).map(\.fileID)
+        let face = DetectedFace(area: FaceBox(x: 0.2, y: 0.2, width: 0.3, height: 0.3), score: 0.9, embedding: (0..<128).map { $0 == 0 ? 1 : 0 })
+        await #expect(throws: ClientError.FaceSearchOff) { try await session.saveFaces(fileId: files[0], modelName: "test", faces: [face]) }
+
+        try await session.setFaceSearch(isOn: true)
+        for file in files { try await session.saveFaces(fileId: file, modelName: "test", faces: [face]) }
+        let refs = try await session.faceVectors(modelName: "test", after: nil, limit: 10).faces.map { FaceRef(fileId: $0.fileId, faceId: $0.id) }
+        #expect(refs.count == 2)
+        let group = try #require(try await session.groupFaces(groupings: [FaceGrouping(personId: nil, faces: refs)]).first ?? nil)
+        let people = FacePeople.shared
+        let undo = try await people.change(nil) { try await $0.answerFaces(answer: FaceAnswer(groupId: group, leftOut: [], action: .new(name: "Mia"))) }
+        #expect(people.named.map(\.name) == ["Mia"])
+        _ = try await people.takeBack(undo)
+        #expect(people.named.isEmpty)
+        _ = try await people.change(nil) { try await $0.answerFaces(answer: FaceAnswer(groupId: group, leftOut: [], action: .new(name: "Mia"))) }
+
+        let other = try await login(server(folder), email)
+        try await wait("the name arrives", seconds: 60) {
+            _ = try await session.sync()
+            _ = try await other.sync()
+            return try await other.people().map(\.name) == ["Mia"]
+        }
+        #expect(try await !other.isFaceSearchOn(), "Every device is asked itself")
+        try await other.setFaceSearch(isOn: true)
+
+        try await FaceIndex.shared.deleteEverything()
+        #expect(people.named.isEmpty && people.groups.isEmpty && !FaceIndex.shared.isOn)
+        #expect(try await session.people().isEmpty)
+        try await wait("gone everywhere", seconds: 60) {
+            _ = try await session.sync()
+            _ = try await other.sync()
+            let (people, faces) = (try await other.people(), try await other.facesInFile(fileId: files[0]))
+            return people.isEmpty && faces.isEmpty
+        }
+        #expect(try await !other.isFaceSearchOn())
+        await account.signOut()
+    }
+
     @Test(.timeLimit(.minutes(10))) func importsStraightIntoTheBackup() async throws {
         _ = try await register()
         account.engine.settings.isOn = true
@@ -367,6 +413,7 @@ struct BackupServerTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let (email, _) = try await register()
         let engine = account.engine
+        // The app finishes a rest below BackgroundPlan.quickBytes itself, so the film has to be longer.
         let id = try await addVideo(environment["BACKUP_VIDEO"] ?? "")
         engine.settings.isOn = true
         let session = try #require(account.session)

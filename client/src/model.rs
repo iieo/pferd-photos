@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use crate::{
     ClientError, Result,
     encoding::from_base64,
+    saved_edit::Edit,
     types::{Camera, FileKind, Location},
     wire::Kind,
 };
@@ -243,6 +244,7 @@ pub struct Private {
     pub location: Option<Location>,
     /// For the exact original, see `photo_core::location::Removed`.
     pub removed: Option<String>,
+    pub edit: Option<Edit>,
 }
 
 impl Private {
@@ -268,6 +270,7 @@ impl Private {
             content_id,
             location,
             removed,
+            edit: Edit::read(document),
         }
     }
 

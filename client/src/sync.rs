@@ -8,6 +8,7 @@ use crate::{
     albums::ready_album,
     db::{self, meta, set_meta},
     encoding::{Bytes, Id, now_ms},
+    faces,
     http::MAX_CHANGES,
     merge,
     model::{Document, FileMeta, LiveRole, Private},
@@ -20,6 +21,7 @@ use crate::{
 /// Stands for "no album" in the table of records.
 pub(crate) const PRIVATE: Id = Id([0; 16]);
 pub(crate) const CURSOR: &str = "cursor";
+const PADDING: usize = 1024;
 /// Set as soon as this device has seen everything once.
 pub(crate) const COMPLETE: &str = "complete";
 /// Everything is needed once more. First the changes since the last time are fetched, because
@@ -160,6 +162,7 @@ impl Session {
         self.db.write(|t| {
             if meta(t, MISSING)?.is_some() {
                 forget_unconfirmed(t)?;
+                faces::forget_with_files(t)?;
             }
             Ok(())
         })
@@ -256,6 +259,7 @@ impl Session {
                     set_meta(t, COMPLETE, "1")?;
                     finish_return(t)?;
                     applied.changed |= forget_or_hold(t)?;
+                    faces::forget_with_files(t)?;
                 }
                 Ok(Some((applied, more)))
             })?;
@@ -462,7 +466,7 @@ impl Session {
         t.prepare_cached(
             "UPDATE files SET taken_at = ?2, tz = ?3, video = ?4, width = ?5, height = ?6,
                  duration_ms = ?7, tiny = ?8, live_role = ?9, live_file = ?10,
-                 location_removed = ?11, lat = ?12, lon = ?13 WHERE id = ?1",
+                 location_removed = ?11, lat = ?12, lon = ?13, edited_from = ?14 WHERE id = ?1",
         )?
         .execute(params![
             id,
@@ -479,6 +483,9 @@ impl Session {
             meta.is_location_removed,
             location.map(|location| location.lat),
             location.map(|location| location.lon),
+            private
+                .as_ref()
+                .and_then(|(private, _)| private.edit.as_ref()?.original),
         ])?;
         t.prepare_cached(
             "UPDATE file_data SET file_key = ?2, meta = ?3, private = ?4, content_id = ?5
@@ -1223,7 +1230,13 @@ impl Session {
 
     pub(crate) fn seal_private(&self, id: Id, private: &Document) -> Result<String> {
         let context = Context::new([self.account.bytes(), id.bytes()]);
-        let (key, plain) = (&self.keys.storage, private.text());
+        let (key, mut plain) = (&self.keys.storage, private.text());
+        // Members of an album see the length. It should not tell whether there is a place or an
+        // edit, nor how much was edited.
+        plain.extend(std::iter::repeat_n(
+            ' ',
+            plain.len().next_multiple_of(PADDING) - plain.len(),
+        ));
         let sealed = photo_core::seal(key, Purpose::FilePrivate, &context, plain.as_bytes())?;
         Ok(crate::encoding::to_base64(&sealed))
     }
@@ -1314,43 +1327,9 @@ pub(crate) fn store_record(t: &Connection, album: Id, id: Id, value: &Value) -> 
             "contact" => pins::adopt(t, value)?,
             "album_state" => roster::adopt(t, value)?,
             "link" => crate::links::adopt(t, value)?,
+            faces::DATA => faces::adopt_generation(t, value)?,
+            kind if faces::KINDS.contains(&kind) => faces::adopt(t, id, target, value)?,
             _ => {}
-        }
-    }
-    if album == PRIVATE
-        && kind == "faces"
-        && let Some(file) = target
-    {
-        t.prepare_cached("DELETE FROM faces WHERE file_id = ?")?
-            .execute([file])?;
-        let flag = |face: &Value, field: &str| {
-            face.get(field)
-                .and_then(|flag| flag.get("value"))
-                .and_then(Value::as_bool)
-                .unwrap_or(false)
-        };
-        for (face_id, face) in value
-            .get("faces")
-            .and_then(Value::as_object)
-            .into_iter()
-            .flatten()
-            .take(1000)
-        {
-            let person: Option<Id> = face
-                .get("person")
-                .and_then(|person| person.get("value"))
-                .and_then(Value::as_str)
-                .and_then(|id| id.parse().ok());
-            t.prepare_cached(
-                "INSERT INTO faces (file_id, face_id, person, by_user, bad) VALUES (?, ?, ?, ?, ?)",
-            )?
-            .execute(params![
-                file,
-                face_id,
-                person,
-                flag(face, "by_user"),
-                flag(face, "bad")
-            ])?;
         }
     }
     Ok(())
@@ -1394,11 +1373,13 @@ fn is_gone(t: &Connection, a: Id, b: Id, revision: i64) -> Result<bool> {
 
 fn remove_record(t: &Connection, album: Id, id: Id) -> Result<()> {
     if album == PRIVATE {
-        t.prepare_cached(
-            "DELETE FROM faces WHERE file_id IN (SELECT target FROM records
-             WHERE album_id = ? AND id = ? AND kind = 'faces')",
-        )?
-        .execute([album, id])?;
+        for table in ["faces", "face_scans"] {
+            t.prepare_cached(&format!(
+                "DELETE FROM {table} WHERE file_id IN (SELECT target FROM records
+                 WHERE album_id = ? AND id = ? AND kind = 'faces')"
+            ))?
+            .execute([album, id])?;
+        }
     }
     t.prepare_cached("DELETE FROM records WHERE album_id = ? AND id = ?")?
         .execute([album, id])?;
@@ -1412,6 +1393,7 @@ pub(crate) fn forget_file(t: &Connection, id: Id) -> Result<()> {
         "DELETE FROM returned_files WHERE file_id = ?",
         "DELETE FROM returned_entries WHERE file_id = ?",
         "DELETE FROM files WHERE id = ?",
+        "INSERT OR IGNORE INTO forgotten_files VALUES (?)",
     ] {
         t.prepare_cached(sql)?.execute([id])?;
     }
@@ -1421,11 +1403,17 @@ pub(crate) fn forget_file(t: &Connection, id: Id) -> Result<()> {
 /// Files of other people disappear with the last album that contained them.
 pub(crate) fn forget_unreachable(t: &Connection, files: &[Id]) -> Result<()> {
     for file in files {
-        t.prepare_cached(
-            "DELETE FROM files WHERE id = ?1 AND own = 0
-             AND NOT EXISTS (SELECT 1 FROM entries WHERE file_id = ?1)",
-        )?
-        .execute([file])?;
+        let is_gone = t
+            .prepare_cached(
+                "DELETE FROM files WHERE id = ?1 AND own = 0
+                 AND NOT EXISTS (SELECT 1 FROM entries WHERE file_id = ?1)",
+            )?
+            .execute([file])?
+            > 0;
+        if is_gone {
+            t.prepare_cached("INSERT OR IGNORE INTO forgotten_files VALUES (?)")?
+                .execute([file])?;
+        }
     }
     Ok(())
 }

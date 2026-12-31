@@ -1,0 +1,3 @@
+# The model is never part of the repository, see scripts/face-model.sh
+*
+!.gitignore

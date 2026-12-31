@@ -1,0 +1,3 @@
+# The models are never part of the repository, see scripts/meaning-model.sh
+*
+!.gitignore

@@ -8,6 +8,8 @@ nonisolated struct TimelineSection: Sendable, Equatable {
     /// Start of the day or month. `nil` when the photos carry no date.
     let start: Date?
     let range: Range<Int>
+    /// Instead of the date.
+    var title: String?
 }
 
 nonisolated enum TimelineBuilder {
