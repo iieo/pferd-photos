@@ -203,6 +203,17 @@ nonisolated enum ImageLoader {
             request.cancel()
         }
     }
+
+    static func video(for asset: PHAsset) async -> sending AVPlayerItem? {
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = true
+        options.deliveryMode = .automatic
+        return await withCheckedContinuation { continuation in
+            PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) { @Sendable item, _ in
+                continuation.resume(returning: item)
+            }
+        }
+    }
 }
 
 struct SearchField: View {

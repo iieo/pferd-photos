@@ -76,7 +76,7 @@ import Testing
 /// Nothing may push the photos down once they are visible.
 @MainActor @Suite struct TopLineTests {
     private let trip = Trip(ids: ["a"], start: Date(timeIntervalSince1970: 1_780_000_000), end: Date(timeIntervalSince1970: 1_780_100_000))
-    private let memory = TodayMemory(source: .all, cover: .device(PHAsset()), count: 3, years: [1])
+    private let memory = TodayMemory(cover: .device(PHAsset()), count: 3, years: [1])
 
     private func shown(_ line: TopLine) -> String {
         switch line.shown {
@@ -120,7 +120,7 @@ import Testing
         line.found(nil)
         line.found(memory, day: "1")
         #expect(shown(line) == "memory 3")
-        line.found(TodayMemory(source: .all, cover: memory.cover, count: 5, years: [1]), day: "1")
+        line.found(TodayMemory(cover: memory.cover, count: 5, years: [1]), day: "1")
         #expect(shown(line) == "memory 5")
         line.found(nil, day: "2")
         #expect(shown(line) == "memory 5", "Yesterday's line stays until the next opening")

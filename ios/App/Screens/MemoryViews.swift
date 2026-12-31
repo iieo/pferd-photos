@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Photos of this day in earlier years, as one line above the newest photos.
 struct TodayMemory: Equatable {
-    let source: PhotoSource
     let cover: PhotoItem
     let count: Int
     let years: [Int]
@@ -16,7 +15,8 @@ struct TodayMemory: Equatable {
         let list = await library.list(source)
         guard list.count > 0 else { return nil }
         let years = ranges.filter { range in list.days.contains { $0.start.map(range.range.contains) == true } }.map(\.yearsAgo)
-        return TodayMemory(source: source, cover: list.item(at: 0), count: list.count, years: years)
+        // The photo the look back starts with.
+        return TodayMemory(cover: list.item(at: (list.days.first?.range.upperBound ?? 1) - 1), count: list.count, years: years)
     }
 }
 

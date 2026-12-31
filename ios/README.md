@@ -134,6 +134,7 @@ TEST_DATABASE_URL=postgres://…@127.0.0.1/testdatenbank node ios/scripts/test-b
 - `testMainPages` macht Bilder aller Hauptseiten, hell und dunkel. Mit `TEST_RUNNER_ONLY_LIGHT=1` nur hell.
 - `LockWalkthroughTests` prüft App-Sperre und gesperrte Alben. Er meldet dem Simulator selbst ein passendes oder fremdes Gesicht, richtet dafür Face ID ein und schaltet am Ende alles wieder aus. `testNothingOfALockedAlbumStays` braucht die Serie und ein Video. `testLockBeforeUpdate` und `testLockAfterUpdate` gehören zum Update-Test: Der erste läuft mit einer App, die `Lock.json` noch unverschlüsselt schrieb, der zweite mit der neuen. Ohne `TEST_RUNNER_UPDATE_NOTE` werden beide übersprungen.
 - `LayoutTests` prüft, dass Gehaltenes, Gesuchtes und Geöffnetes an seinem Platz bleibt: Rahmen vorher und nachher.
+- `TEST_RUNNER_README_PICTURES=1`: `testReadmePictures` und danach `testReadmeAlbum` machen auf einem iPhone 17 Pro ohne Konto die Bilder für das README. `scripts/readme-pictures.py` setzt sie in einen Geräterahmen. Das dunkle Bild kommt von Hand dazu, mit `xcrun simctl ui booted appearance dark`.
 - `scripts/test-all.sh` baut einmal und verteilt fast alle Tests auf zwei Simulatoren. Wie man es aufruft, steht am Anfang der Datei.
 - `TEST_RUNNER_BACKUP_DELETE=1`: `testPhotosOnlyInBackup` löscht wirklich **alle** Fotos des Simulators und braucht mindestens ein Video darunter. Danach neu mit `simctl addmedia` füllen.
 - `TEST_RUNNER_BACKUP_LARGE=1`: `testLargeBackup` sichert eine große Mediathek und misst Start und Scrollen.

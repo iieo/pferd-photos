@@ -580,11 +580,36 @@ final class WalkthroughTests: XCTestCase {
         XCTAssert(row.waitForExistence(timeout: 10))
         snap("50-rueckblick")
         row.tap()
-        XCTAssert(pageTop(app).buttons["Zurück"].waitForExistence(timeout: 5))
-        XCTAssert(pageTop(app).buttons["Auswählen"].waitForExistence(timeout: 5))
+        let story = app.descendants(matching: .any)["story"].firstMatch
+        XCTAssert(story.waitForExistence(timeout: 5))
+        app.buttons["story-pause"].tap()
         sleep(1)
         snap("51-rueckblick-offen")
-        leavePage(app)
+        let first = story.label
+        let value = story.value as? String
+        XCTAssertEqual(value?.hasPrefix("1 "), true)
+        sleep(6)
+        XCTAssertEqual(story.label, first, "Paused, so it stays")
+        func touch(_ x: CGFloat) -> XCUICoordinate { story.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)) }
+        touch(0.8).tap()
+        XCTAssert(story.waitForNonExistence(timeout: 1) || story.label != first || story.value as? String != value)
+        if story.exists {
+            snap("51b-rueckblick-weiter")
+            touch(0.1).tap()
+            XCTAssert(story.wait(for: \.label, toEqual: first, timeout: 3))
+            app.buttons["story-pause"].tap()
+            touch(0.8).press(forDuration: 1)
+            XCTAssertEqual(story.label, first, "Holding only stops")
+            app.buttons["story-pause"].tap()
+            app.buttons["story-all"].tap()
+            XCTAssert(pageTop(app).buttons["Auswählen"].waitForExistence(timeout: 5))
+            snap("51c-rueckblick-alle")
+            leavePage(app)
+            XCTAssert(story.waitForExistence(timeout: 5))
+            sleep(1)
+            touch(0.5).press(forDuration: 0.05, thenDragTo: story.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+            XCTAssert(story.waitForNonExistence(timeout: 5), "Swiping down closes")
+        }
         XCTAssert(row.waitForExistence(timeout: 5))
         app.buttons["menu"].firstMatch.tap()
         app.buttons["Rückblicke"].firstMatch.tap()
@@ -608,8 +633,16 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["menu"].firstMatch.tap()
         sleep(1)
         app.open(URL(string: "app-memories://today")!)
-        XCTAssert(pageTop(app).buttons["Zurück"].waitForExistence(timeout: 10))
-        XCTAssert(pageTop(app).buttons["Auswählen"].exists)
+        XCTAssert(story.waitForExistence(timeout: 10))
+        let start = "\(story.label) \(story.value ?? "")"
+        for step in 1...16 {
+            usleep(1_500_000)
+            snap("54-laeuft-\(step)")
+        }
+        XCTAssert(!story.exists || "\(story.label) \(story.value ?? "")" != start, "Goes on by itself")
+        guard story.exists else { return }
+        app.buttons["story-close"].tap()
+        XCTAssert(story.waitForNonExistence(timeout: 5))
     }
 
     /// Puts the widget on the home screen, switches it off in the app and on again.

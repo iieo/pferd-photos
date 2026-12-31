@@ -9,7 +9,7 @@ struct TimelineView: View {
     @State private var line = TopLine()
     @State private var headerHeight: CGFloat = 60
     @State private var openedTrip: Trip?
-    @State private var opened: Opened?
+    @State private var story: StoryStart?
     @State private var today = Self.day()
     @State private var wantsToday = false
     @AppStorage(MemoryPictures.overviewKey) private var showsMemories = true
@@ -19,12 +19,6 @@ struct TimelineView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private var wantsMemory: Bool { showsMemories && hiddenOn != today }
-
-    private struct Opened: Identifiable {
-        let id = UUID()
-        let source: PhotoSource
-        let title: String
-    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,7 +60,7 @@ struct TimelineView: View {
         .onChange(of: library.timeline?.count == 0) { if $1 { isSelecting = false } }
         .fullPage(item: $openedTrip) { trip in TripPage(trip: trip) { answer(trip) } }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in today = Self.day() }
-        .fullPage(item: $opened) { PhotoListScreen(source: $0.source, title: $0.title).swipesOutOfPanel() }
+        .fullScreenCover(item: $story) { StoryPage(start: $0) }
         .onOpenURL { if $0.scheme == MemoryShelf.link.scheme { openToday() } }
     }
 
@@ -77,7 +71,7 @@ struct TimelineView: View {
         case .trip(let trip):
             AnyView(SuggestionRow(cover: trip.cover, title: trip.title, detail: "Album aus \(trip.ids.count) Fotos anlegen?", hideLabel: "Für diese Reise nicht vorschlagen", id: "trip") { openedTrip = trip } hide: { answer(trip) })
         case .memory(let memory, _):
-            AnyView(MemoryRow(memory: memory) { opened = Opened(source: memory.source, title: memory.title) } hide: {
+            AnyView(MemoryRow(memory: memory) { story = StoryStart() } hide: {
                 hiddenOn = today
                 line.close()
             })
@@ -96,8 +90,8 @@ struct TimelineView: View {
         guard !wantsToday else { return }
         Task {
             await AppLock.shared.whenOpen()
-            guard let found = await TodayMemory.load(library), await OpenScreens.close() else { return }
-            opened = Opened(source: found.source, title: found.title)
+            guard await TodayMemory.load(library) != nil, await OpenScreens.close() else { return }
+            story = StoryStart()
         }
     }
 

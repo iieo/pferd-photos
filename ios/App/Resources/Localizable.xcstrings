@@ -4791,6 +4791,36 @@
         }
       }
     },
+    "Alle ansehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View All"
+          }
+        }
+      }
+    },
+    "Nach oben oder unten wischen, um weiterzugehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe up or down to move on."
+          }
+        }
+      }
+    },
+    "%lld von %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
     "Du hast noch keine Alben. Gib deinem ersten einen Namen, die Auswahl kommt gleich hinein.": {
       "localizations": {
         "en": {

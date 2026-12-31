@@ -619,7 +619,7 @@ private final class VideoPage: AssetPage {
             let shown: AVPlayer?
             var video: BackupVideo?
             switch item {
-            case .device(let asset): shown = await Self.playerItem(for: asset).map { AVPlayer(playerItem: $0) }
+            case .device(let asset): shown = await ImageLoader.video(for: asset).map { AVPlayer(playerItem: $0) }
             case .backup(let photo):
                 video = await BackupVideo(photo, isSaving: Account.shared.engine.isConnectionLimited)
                 shown = video?.player
@@ -664,16 +664,5 @@ private final class VideoPage: AssetPage {
         player.showsPlaybackControls = false
         player.view.backgroundColor = .clear
         playButton.isHidden = player.player == nil
-    }
-
-    private nonisolated static func playerItem(for asset: PHAsset) async -> sending AVPlayerItem? {
-        let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
-        options.deliveryMode = .automatic
-        return await withCheckedContinuation { continuation in
-            PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) { @Sendable item, _ in
-                continuation.resume(returning: item)
-            }
-        }
     }
 }

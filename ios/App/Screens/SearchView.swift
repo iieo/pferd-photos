@@ -11,7 +11,6 @@ struct SearchView: View {
     struct Memory: Identifiable {
         let id: Int
         let title: String
-        let source: PhotoSource
         let cover: PhotoItem?
     }
 
@@ -36,6 +35,7 @@ struct SearchView: View {
     @State private var text = ""
     /// `nil` until the photos of earlier years were looked for.
     @State private var memories: [Memory]?
+    @State private var story: StoryStart?
     @State private var vocabulary = SearchVocabulary()
     /// Increases with every new vocabulary.
     @State private var edition = 0
@@ -75,6 +75,7 @@ struct SearchView: View {
                 }
             }
         }
+        .fullScreenCover(item: $story) { StoryPage(start: $0) }
         .onChange(of: isActive) { if !isActive { isTyping = false } }
         .task(id: library.revision) {
             async let people: Void = FaceSearchSection.prepare()
@@ -114,7 +115,7 @@ struct SearchView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(memories) { memory in
-                        NavigationLink(value: Destination.photos(memory.source, title: memory.title)) { MemoryCard(memory: memory) }
+                        Button { story = StoryStart(yearsAgo: memory.id) } label: { MemoryCard(memory: memory) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -295,10 +296,10 @@ struct SearchView: View {
         guard library.timeline != nil else { return nil }
         var memories: [Memory] = []
         for (yearsAgo, range) in Memories.ranges(today: .now, years: years, calendar: .current) {
-            let source = PhotoSource.search(SearchQuery(dates: [range]))
+            let source = PhotoSource.search(SearchQuery(dates: [range], leavesOutArchive: true))
             let list = await library.list(source)
             guard list.count > 0 else { continue }
-            memories.append(Memory(id: yearsAgo, title: String(localized: "Vor \(yearsAgo) Jahren"), source: source, cover: list.item(at: 0)))
+            memories.append(Memory(id: yearsAgo, title: String(localized: "Vor \(yearsAgo) Jahren"), cover: list.item(at: list.count - 1)))
         }
         return memories
     }
