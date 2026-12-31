@@ -60,22 +60,13 @@ struct EditChoice: View {
     let icon: String
     var isOn = false
     var isChanged = false
+    var width: CGFloat = 70
     let id: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(isOn ? .black : .white)
-                    .frame(width: 46, height: 46)
-                    .background(isOn ? Color.white : Theme.pale, in: .circle)
-                    .overlay(alignment: .topTrailing) { if isChanged { Circle().fill(.white).stroke(.black, lineWidth: 2).frame(width: 11, height: 11) } }
-                Text(title).font(.brand(12, .medium, relativeTo: .caption)).lineLimit(1).foregroundStyle(isOn ? .white : Theme.muted)
-            }
-            .frame(minWidth: 70)
-            .contentShape(.rect)
+            EditChoiceLabel(title: title, icon: icon, isOn: isOn, isChanged: isChanged, width: width)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -83,6 +74,28 @@ struct EditChoice: View {
         .accessibilityIdentifier(id)
         .accessibilityShowsLargeContentViewer { Label(title, systemImage: icon) }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+struct EditChoiceLabel: View {
+    let title: LocalizedStringKey
+    let icon: String
+    var isOn = false
+    var isChanged = false
+    var width: CGFloat = 70
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(isOn ? .black : .white)
+                .frame(width: 46, height: 46)
+                .background(isOn ? Color.white : Theme.pale, in: .circle)
+                .overlay(alignment: .topTrailing) { if isChanged { Circle().fill(.white).stroke(.black, lineWidth: 2).frame(width: 11, height: 11) } }
+            Text(title).font(.brand(12, .medium, relativeTo: .caption)).lineLimit(1).foregroundStyle(isOn ? .white : Theme.muted)
+        }
+        .frame(minWidth: width)
+        .contentShape(.rect)
     }
 }
 
@@ -182,12 +195,7 @@ struct CropControls: View {
                 }
             }
         } label: {
-            VStack(spacing: 5) {
-                Image(systemName: "aspectratio").font(.system(size: 18, weight: .medium)).frame(width: 46, height: 46).background(Theme.pale, in: .circle)
-                Text(frame.aspect.title).font(.brand(12, .medium, relativeTo: .caption)).lineLimit(1).foregroundStyle(Theme.muted)
-            }
-            .frame(minWidth: 70)
-            .contentShape(.rect)
+            EditChoiceLabel(title: frame.aspect.title, icon: "aspectratio")
         }
         .accessibilityLabel("Format")
         .accessibilityValue(Text(frame.aspect.title))

@@ -144,6 +144,7 @@ final class BackupWalkthroughTests: XCTestCase {
         snap("b07-pruefen")
         tap("quiz-check")
         XCTAssert(app.buttons["start-backup"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["scope-albums"].exists)
         snap("b08-umfang")
         tap("start-backup")
         sleep(1)
@@ -213,6 +214,78 @@ final class BackupWalkthroughTests: XCTestCase {
         tap("delete")
         XCTAssert(app.buttons["Nur auf diesem Gerät löschen"].waitForExistence(timeout: 5))
         snap("b16-wo-loeschen")
+    }
+
+    /// Every page of the menu once, for looking at them. Works with and without an account.
+    @MainActor func testMenuPages() {
+        for (name, extra) in [("hell", []), ("gross", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])] {
+            launch(german + extra)
+            app.buttons["menu"].firstMatch.tap()
+            for page in ["menu-scope", "menu-people", "menu-memories", "menu-contents", "menu-faces", "menu-lock", "menu-notices", "menu-import", "menu-about"] {
+                let row = app.buttons[page].firstMatch
+                guard row.waitForExistence(timeout: 3) else { continue }
+                for _ in 0..<6 where !row.isHittable { app.swipeUp(velocity: .slow) }
+                row.tap()
+                XCTAssert(row.waitForNonExistence(timeout: 5), page)
+                sleep(1)
+                snap("m-\(name)-\(page)")
+                back()
+                XCTAssert(row.waitForExistence(timeout: 5), page)
+            }
+        }
+    }
+
+    /// Only some albums instead of everything. Ends with all photos again.
+    @MainActor func testChooseAlbums() throws {
+        continueAfterFailure = false
+        try XCTSkipIf(address == nil)
+        launch()
+        isQuiet = true
+        try setUpBackup()
+        isQuiet = false
+        tap("menu-backup")
+        XCTAssert(app.switches["backup-on"].waitForExistence(timeout: 10))
+        tap("backup-scope")
+        XCTAssert(app.buttons["scope-all"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["scope-all"].isSelected)
+        back()
+        back()
+
+        tap("menu-scope")
+        XCTAssert(app.buttons["scope-albums"].waitForExistence(timeout: 10))
+        snap("b20-alle-fotos")
+        tap("scope-albums")
+        let count = app.staticTexts["scope-count"]
+        XCTAssert(count.waitForExistence(timeout: 10))
+        XCTAssertEqual(count.label, "Kein Album ausgewählt, es wird nichts gesichert")
+        snap("b21-kein-album")
+        back()
+        XCTAssert(app.staticTexts["Es wird nichts gesichert"].waitForExistence(timeout: 30))
+        snap("b22-nichts")
+        tap("backup-help")
+
+        let favorites = app.buttons["scope-album-Favoriten"]
+        XCTAssert(favorites.waitForExistence(timeout: 10))
+        for _ in 0..<4 where !favorites.isHittable { app.swipeUp(velocity: .slow) }
+        favorites.tap()
+        XCTAssert(favorites.isSelected)
+        XCTAssertEqual(count.label, "1 ausgewählt")
+        snap("b23-ein-album")
+        // With nothing but the favorites everything is chosen already.
+        if app.buttons["scope-every"].label == "Alle auswählen" { tap("scope-every") }
+        XCTAssertEqual(app.buttons["scope-every"].label, "Keine auswählen")
+        tap("scope-every")
+        XCTAssertFalse(favorites.isSelected)
+        favorites.tap()
+        for _ in 0..<4 where !app.buttons["scope-all"].isHittable { app.swipeDown() }
+        tap("scope-all")
+        XCTAssert(count.waitForNonExistence(timeout: 5))
+        tap("scope-albums")
+        XCTAssert(count.waitForExistence(timeout: 5))
+        XCTAssertEqual(count.label, "1 ausgewählt", "The choice is still there")
+        tap("scope-all")
+        back()
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Alles gesichert'")).firstMatch.waitForExistence(timeout: 120))
     }
 
     @MainActor var grid: XCUIElement { app.collectionViews["photoGrid"].firstMatch }
@@ -388,7 +461,7 @@ final class BackupWalkthroughTests: XCTestCase {
         XCTAssert(app.buttons["menu-account"].waitForExistence(timeout: 10))
         sleep(3)
         snap("\(prefix)-1-menue")
-        for (index, page) in ["menu-backup", "menu-freeSpace", "menu-account"].enumerated() {
+        for (index, page) in ["menu-backup", "menu-freeSpace", "menu-account", "menu-scope"].enumerated() {
             tap(page)
             sleep(3)
             snap("\(prefix)-\(index + 2)")
@@ -474,7 +547,7 @@ final class BackupWalkthroughTests: XCTestCase {
         isQuiet = true
         try setUpBackup()
         try audit("menu")
-        for page in ["menu-backup", "menu-freeSpace", "menu-account"] {
+        for page in ["menu-backup", "menu-scope", "menu-freeSpace", "menu-account"] {
             tap(page)
             sleep(2)
             try audit(page)

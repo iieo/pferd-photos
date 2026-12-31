@@ -52,7 +52,7 @@ struct AccountPage: View {
     @State private var asksToSignOut = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: account.email).font(.brand(17, .semibold))
                 Text(verbatim: account.serverURL).font(.brand(15)).foregroundStyle(Theme.muted)
@@ -73,34 +73,29 @@ struct AccountPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.pale, in: .rect(cornerRadius: 16))
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
             if account.isUsable {
-                row("key", "Recovery Key ansehen", .words)
-                Line()
-                row("arrow.triangle.2.circlepath", "Neuen Recovery Key erstellen", .newKey)
-                Line()
-                row("person.badge.shield.checkmark", "Vertrauensperson", .trusted)
-                Line()
-                row("laptopcomputer.and.iphone", "Angemeldete Geräte", .devices)
-                Line()
-                row("lock", "Passwort ändern", .password)
-                Line()
-                if SignInDialogs.canUsePasskeys(with: account.serverURL) || info?.passkeys.isEmpty == false {
-                    row("person.badge.key", "Passkeys", .passkeys)
-                    Line()
+                RowGroup(title: "Recovery Key") {
+                    row("key", "Recovery Key ansehen", .words)
+                    row("arrow.triangle.2.circlepath", "Neuen Recovery Key erstellen", .newKey)
+                    row("person.badge.shield.checkmark", "Vertrauensperson", .trusted)
                 }
-                if info?.sso != nil {
-                    row("building.2", "Anmelden mit deiner Organisation", .organization)
-                    Line()
+                RowGroup(title: "Anmeldung") {
+                    row("laptopcomputer.and.iphone", "Angemeldete Geräte", .devices)
+                    row("lock", "Passwort ändern", .password)
+                    if SignInDialogs.canUsePasskeys(with: account.serverURL) || info?.passkeys.isEmpty == false { row("person.badge.key", "Passkeys", .passkeys) }
+                    if info?.sso != nil { row("building.2", "Anmelden mit deiner Organisation", .organization) }
                 }
             }
-            Button { asksToSignOut = true } label: { RowLabel(icon: "rectangle.portrait.and.arrow.right", title: "Abmelden", leadsSomewhere: false) }
-                .accessibilityIdentifier("sign-out")
-            if account.isUsable {
-                Line()
-                Button { open(.deleteAccount) } label: { RowLabel(icon: "trash", title: "Konto löschen").foregroundStyle(Theme.danger) }.accessibilityIdentifier("delete-account")
+            RowGroup {
+                Button { asksToSignOut = true } label: { RowLabel(icon: "rectangle.portrait.and.arrow.right", title: "Abmelden", leadsSomewhere: false) }
+                    .accessibilityIdentifier("sign-out")
+                if account.isUsable {
+                    Button { open(.deleteAccount) } label: { RowLabel(icon: "trash", title: "Konto löschen").foregroundStyle(Theme.danger) }.accessibilityIdentifier("delete-account")
+                }
             }
         }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
         .buttonStyle(.plain)
         .task { info = try? await account.openSession()?.account() }
         .alert("Abmelden?", isPresented: $asksToSignOut) {
@@ -128,27 +123,29 @@ struct DevicesPage: View {
         VStack(alignment: .leading, spacing: 0) {
             if let errorMessage { FormError(text: errorMessage).padding(16) }
             if let devices {
-                ForEach(devices, id: \.id) { device in
-                    HStack(spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(device.deviceName.isEmpty ? String(localized: "Unbenanntes Gerät") : device.deviceName).font(.brand(16, .medium))
-                            Group {
-                                if device.isCurrent { Text("Dieses Gerät") } else { Text("Zuletzt benutzt: \(Date(milliseconds: device.lastUsedAt).formatted(date: .abbreviated, time: .shortened))") }
+                RowGroup {
+                    ForEach(devices, id: \.id) { device in
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(device.deviceName.isEmpty ? String(localized: "Unbenanntes Gerät") : device.deviceName).font(.brand(16, .medium))
+                                Group {
+                                    if device.isCurrent { Text("Dieses Gerät") } else { Text("Zuletzt benutzt: \(Date(milliseconds: device.lastUsedAt).formatted(date: .abbreviated, time: .shortened))") }
+                                }
+                                .font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
                             }
-                            .font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
+                            Spacer(minLength: 0)
+                            if !device.isCurrent {
+                                Button { leaving = device } label: { Text("Abmelden").font(.brand(15, .semibold)).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(device.deviceName) abmelden")
+                            }
                         }
-                        Spacer(minLength: 0)
-                        if !device.isCurrent {
-                            Button { leaving = device } label: { Text("Abmelden").font(.brand(15, .semibold)).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("\(device.deviceName) abmelden")
-                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 56)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 56)
-                    if device.id != devices.last?.id { Line() }
                 }
+                .padding(.top, 8)
             } else if errorMessage == nil {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 120)
             }

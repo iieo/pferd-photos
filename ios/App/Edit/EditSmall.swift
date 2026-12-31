@@ -11,6 +11,7 @@ actor EditSmall {
     let fullSize: CGSize
     private let large: CIImage
     private let small: CIImage
+    private let ink = EditInk()
 
     init(_ source: EditSource, at moment: Double?) async throws {
         let picture: CGImage
@@ -38,7 +39,7 @@ actor EditSmall {
     }
 
     func render(_ recipe: EditRecipe, _ parts: EditRender.Parts, isSmall: Bool) -> CGImage? {
-        let image = EditRender.apply(recipe, to: isSmall ? small : large, parts: parts)
+        let image = EditRender.apply(recipe, to: isSmall ? small : large, parts: parts, ink: ink)
         return EditRender.context.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.displayP3))
     }
 

@@ -80,7 +80,7 @@ nonisolated private extension EditMarkup {
     var isSound: Bool {
         texts.count <= 500 && texts.allSatisfy { words in
             words.text.utf8.count <= 10_000 && (-10_000...10_000).contains(words.center.x) && (-10_000...10_000).contains(words.center.y)
-                && (0.1...2000).contains(words.size) && (-1_000_000...1_000_000).contains(words.angle)
+                && (0.1...2000).contains(words.size) && (-1_000_000...1_000_000).contains(words.angle) && words.color?.isSound ?? true
         } && hasSoundDrawing
     }
 

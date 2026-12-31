@@ -6,34 +6,21 @@ nonisolated enum SearchMatch: Sendable {
     case best
     /// No photo has everything that was asked for.
     case partly
+    /// Nothing fits well, these come closest.
+    case closest
 
-    var title: String {
-        switch self {
-        case .best: String(localized: "Beste Treffer")
-        case .partly: String(localized: "Passt zum Teil")
-        }
-    }
-}
-
-nonisolated extension SearchQuery {
-    /// Only what has every word in its text, name, place or motifs, not what merely looks like it. `nil` when there is no such word.
-    var exact: SearchQuery? {
-        let readings = ([self] + others).filter { $0.meaning.isEmpty || !$0.terms.isEmpty }.map { reading in
-            var reading = reading
-            (reading.meaning, reading.others) = ("", [])
-            return reading
-        }
-        guard var query = readings.first else { return nil }
-        query.others = Array(readings.dropFirst())
-        return query
+    init(rank: Float) {
+        self = rank < SearchLookup.partly ? .best : rank < SearchLookup.closest ? .partly : .closest
     }
 }
 
 /// Finds the photos a search means. Nothing leaves the device.
 nonisolated enum SearchLookup {
     static let partly: Float = 2
+    static let closest: Float = 4
+    private static let mostClosest = 24
 
-    /// `PhotoItem.id` with how well it fits: 0 is exactly, then what the picture means, from `partly` on only some of the words.
+    /// `PhotoItem.id` with how well it fits: 0 is exactly, then what the picture means, from `partly` on only some of the words, from `closest` on what is left when nothing else is found.
     static func ranks(_ query: SearchQuery, people: [String: Set<String>], backup: [BackupPhoto], locked: Set<String>) async -> [String: Float] {
         var result: [String: Float] = [:]
         for reading in [query] + query.others {
@@ -41,6 +28,8 @@ nonisolated enum SearchLookup {
             func narrow(_ found: Set<String>) { ids = ids?.intersection(found) ?? found }
             for group in reading.people { narrow(group.reduce(into: []) { $0.formUnion(people[$1] ?? []) }) }
             for group in reading.places { narrow(await NoteBook.shared.photos(at: group)) }
+            if let topic = reading.topic { narrow(await TopicSorter.shared.photos(of: topic)) }
+            let named = await NoteBook.shared.photos(endingIn: reading.kinds.reduce(into: []) { $0.formUnion($1.endings) })
             var words: [String: Float]?
             if reading.hasWords {
                 var hits = await NoteBook.shared.hits(reading.terms, meaning: reading.meaning)
@@ -57,9 +46,11 @@ nonisolated enum SearchLookup {
             }
             let assets = ids.map { reading.fetch(among: $0) } ?? PhotoSource.search(reading).fetch()
             assets.enumerateObjects { asset, _, _ in add(asset.localIdentifier, asset.creationDate) }
-            for photo in backup where reading.matches(photo) { add(PhotoItem.backup(photo).id, photo.date) }
+            for photo in backup where reading.matches(photo, named: named) { add(PhotoItem.backup(photo).id, photo.date) }
         }
-        return result.values.contains { $0 < partly } ? result.filter { $0.value < partly } : result
+        for limit in [partly, closest] where result.values.contains(where: { $0 < limit }) { return result.filter { $0.value < limit } }
+        let nearest = result.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.prefix(mostClosest)
+        return Dictionary(uniqueKeysWithValues: nearest.map { ($0.key, $0.value) })
     }
 
     private static func rank(_ hit: SearchHit, at position: Float) -> Float {
@@ -67,6 +58,7 @@ nonisolated enum SearchLookup {
         case .all: 0
         case .meaning: 1 + position / 2
         case .some: partly + 1 - hit.score
+        case .closest: closest + 1 - hit.score
         }
     }
 }

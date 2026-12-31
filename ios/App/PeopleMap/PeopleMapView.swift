@@ -26,6 +26,8 @@ struct PeopleMapView: View {
     private struct LayoutKey: Hashable {
         let network: PeopleNetwork
         let options: PeopleMapOptions
+        /// Larger names need more room.
+        let typeSize: DynamicTypeSize
     }
 
     private struct LoadKey: Hashable {
@@ -75,8 +77,8 @@ struct PeopleMapView: View {
                 network = new
                 if let choice, !choice.people.allSatisfy({ new.person($0) != nil }) { self.choice = nil }
             }
-            .task(id: network.map { LayoutKey(network: $0, options: options) }) {
-                guard let network, let new = try? await PeopleLayout.make(network, options) else { return }
+            .task(id: network.map { LayoutKey(network: $0, options: options, typeSize: typeSize) }) {
+                guard let network, let new = try? await PeopleLayout.make(network, options, PeopleLabels(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize)))) else { return }
                 layout = new
                 if let kept { focus = Focus(id: kept, turn: (focus?.turn ?? 0) + 1) }
             }

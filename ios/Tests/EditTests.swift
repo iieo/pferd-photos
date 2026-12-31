@@ -137,6 +137,29 @@ import UniformTypeIdentifiers
         #expect(EditRecipe.decode(identifier: EditRecipe.identifier, version: EditRecipe.version, data: try recipe.encoded()) == nil)
     }
 
+    /// Written before words had a color.
+    @Test func readsOlderWords() throws {
+        let old = #"{"covers":[],"film":{"isMuted":false,"isStill":false},"frame":{"angle":0,"aspect":"free","crop":[[0,0],[1,1]],"horizontal":0,"isFlipped":false,"isPortrait":false,"turns":0,"vertical":0},"look":"# + String(decoding: try JSONEncoder().encode(EditLook()), as: UTF8.self)
+            + #","markup":{"texts":[{"angle":0,"center":[100,200],"hasPlate":true,"id":"6E0E3B0C-6B9B-4C0B-9C39-0C5F6B4F2A11","isLight":false,"size":60,"text":"Alt"}]}}"#
+        let recipe = try #require(EditRecipe.decode(identifier: EditRecipe.identifier, version: EditRecipe.version, data: Data(old.utf8)))
+        var words = try #require(recipe.markup.texts.first)
+        #expect(words.text == "Alt" && words.color == nil && words.shownColor == .black)
+        // Black and white are still written so that an older version understands them.
+        words.paint(.white)
+        #expect(words.color == nil && words.isLight)
+        words.paint(.red)
+        #expect(words.color == .red)
+    }
+
+    @Test func colorsComeBackAndNonsenseDoesNot() throws {
+        var recipe = EditRecipe()
+        recipe.markup.texts = [.init(text: "Rot", center: .zero, color: .red)]
+        #expect(EditRecipe.decode(identifier: EditRecipe.identifier, version: EditRecipe.version, data: try recipe.encoded()) == recipe)
+        #expect(EditRecipe.read(kept: try recipe.kept()) == recipe)
+        recipe.markup.texts[0].color = EditColor(rawValue: 0x1000000)
+        #expect(EditRecipe.decode(identifier: EditRecipe.identifier, version: EditRecipe.version, data: try recipe.encoded()) == nil)
+    }
+
     @Test func oneMovementIsOneStep() {
         var history = EditHistory(EditRecipe())
         for value in [0.1, 0.2, 0.3] {
@@ -151,6 +174,39 @@ import UniformTypeIdentifiers
         #expect(history.now.look[.contrast] == 0.3)
         history.change(to: history.now, isFinal: true)
         #expect(history.past.count == 1)
+    }
+
+    @Test func linesComeBackStepByStep() throws {
+        var history = EditHistory(EditRecipe())
+        var states = [history.now]
+        for count in 1...3 {
+            var new = history.now
+            new.markup.drawing = PKDrawing(strokes: (0..<count).map { EditShape(kind: .ellipse, from: .zero, to: CGPoint(x: 100 + $0, y: 60)).stroke(.red, opacity: 1, width: 8) }).dataRepresentation()
+            history.change(to: new, isFinal: true)
+            states.append(new)
+        }
+        var cleared = history.now
+        cleared.markup = EditMarkup()
+        history.change(to: cleared, isFinal: true)
+        for state in states.reversed() { history.undo(); #expect(history.now == state) }
+        #expect(!history.canUndo)
+        for state in states.dropFirst() + [cleared] { history.redo(); #expect(history.now == state) }
+        #expect(!history.canRedo)
+    }
+
+    /// As large as it was pulled, not a dot where the finger left.
+    @Test(arguments: EditShape.Kind.allCases) func shapeFillsItsWay(kind: EditShape.Kind) {
+        let bounds = PKDrawing(strokes: [EditShape(kind: kind, from: CGPoint(x: 50, y: 40), to: CGPoint(x: 250, y: 160)).stroke(.red, opacity: 1, width: 6)]).bounds
+        #expect(abs(bounds.minX - 50) < 12 && abs(bounds.maxX - 250) < 12 && abs(bounds.minY - 40) < 12 && abs(bounds.maxY - 160) < 12, "\(bounds)")
+    }
+
+    @Test func wordsAreFoundUnderAFinger() {
+        var words = EditMarkup.Words(text: "Ein langer Text", center: CGPoint(x: 500, y: 400), size: 60)
+        #expect(words.isHit(at: CGPoint(x: 640, y: 410), reach: 20) && !words.isHit(at: CGPoint(x: 510, y: 540), reach: 20))
+        words.angle = 90
+        #expect(words.isHit(at: CGPoint(x: 510, y: 540), reach: 20) && !words.isHit(at: CGPoint(x: 640, y: 410), reach: 20))
+        words = EditMarkup.Words(text: "I", center: .zero, size: 20)
+        #expect(words.isHit(at: CGPoint(x: 55, y: 55), reach: 60))
     }
 
     @Test func toneAlwaysRises() {
@@ -387,5 +443,128 @@ import UniformTypeIdentifiers
         #expect(color(image, 0.87, 0.2).max() < 90)
         #expect(isNear(color(image, 0.2, 0.13), white))
         #expect(recipe.markup.texts[0].center == CGPoint(x: 150, y: 800) && recipe.markup.texts[0].angle == 90)
+    }
+
+    private func drawing(_ strokes: PKStroke...) -> EditRecipe {
+        var recipe = EditRecipe()
+        recipe.markup.drawing = PKDrawing(strokes: strokes).dataRepresentation()
+        return recipe
+    }
+
+    @Test(arguments: [false, true]) func colorsReachTheFile(isWide: Bool) async throws {
+        let space = isWide ? CGColorSpace.displayP3 : CGColorSpace.sRGB
+        let url = folder.appending(path: "colors.jpg"), target = folder.appending(path: "colors-done.jpg")
+        try EditRender.context.writeJPEGRepresentation(of: CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 1000, height: 750)), to: url, colorSpace: try #require(CGColorSpace(name: space)), options: [:])
+        let colors = [EditColor.red, .black, EditColor(rawValue: 0x1D5FE0), EditColor(rawValue: 0xFFD60A)]
+        var recipe = EditRecipe()
+        recipe.markup.drawing = PKDrawing(strokes: colors.enumerated().map { index, color in
+            let y = 100 + Double(index) * 150
+            return EditShape(kind: .line, from: CGPoint(x: 100, y: y), to: CGPoint(x: 900, y: y)).stroke(color, opacity: 1, width: 60)
+        }).dataRepresentation()
+        try await EditPicture(url).write(recipe, to: target, as: .jpeg)
+        let image = try #require(CIImage(contentsOf: target))
+        #expect(image.colorSpace?.name == space)
+        for (index, wanted) in colors.enumerated() {
+            let raw = wanted.rawValue
+            let seen = color(image, 0.5, (100 + Double(index) * 150) / 750)
+            #expect(isNear(seen, SIMD3(raw >> 16 & 0xFF, raw >> 8 & 0xFF, raw & 0xFF), 8), "\(seen)")
+        }
+    }
+
+    @Test func opacityLetsThePhotoThrough() {
+        let recipe = drawing(EditShape(kind: .line, from: CGPoint(x: 100, y: 300), to: CGPoint(x: 900, y: 300)).stroke(.black, opacity: 0.5, width: 60))
+        let seen = color(EditRender.apply(recipe, to: CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 400, height: 300))), 0.5, 0.4)
+        #expect((90...200).contains(seen.x), "\(seen)")
+    }
+
+    /// The lines are painted in tiles as fine as the photo, without a seam between them.
+    @Test func linesAreSharpInFullSize() throws {
+        let size = CGSize(width: 6000, height: 4500)
+        let recipe = drawing(EditShape(kind: .rectangle, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 900, y: 600)).stroke(.black, opacity: 1, width: 20))
+        let image = EditRender.apply(recipe, to: CIImage(color: .white).cropped(to: CGRect(origin: .zero, size: size)))
+        #expect(image.extent.size == size)
+        // Over the upper side: from white to black within a few pixels.
+        let column = (0..<240).map { color(image, 0.5, (480 + Double($0) + 0.5) / size.height).x }
+        #expect(column.count { (30...225).contains($0) } <= 8)
+        #expect((100...140).contains(column.count { $0 < 30 }), "\(column.count { $0 < 30 })")
+        // Along it, over the edges of all tiles.
+        for x in stride(from: 700, to: 5300, by: 1) where (x - 540) % 2048 < 3 || (x - 540) % 2048 > 2044 || x % 2048 < 3 || x % 2048 > 2044 {
+            #expect(color(image, (Double(x) + 0.5) / size.width, 600 / size.height).x < 20, "\(x)")
+        }
+    }
+
+    @Test func shapesStayInPlaceWhenThePictureChanges() {
+        let base = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 400, height: 300)), area = CGSize(width: 1000, height: 750)
+        var recipe = drawing(EditShape(kind: .line, from: CGPoint(x: 600, y: 100), to: CGPoint(x: 900, y: 100)).stroke(.red, opacity: 1, width: 60))
+        let red = SIMD3(0xE5, 0x35, 0x2B)
+        #expect(isNear(color(EditRender.apply(recipe, to: base), 0.75, 0.133), red))
+        recipe.frame.crop = CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5)
+        #expect(isNear(color(EditRender.apply(recipe, to: base), 0.5, 0.267), red))
+        recipe.frame.crop = EditFrame.whole
+        recipe.markup.flip(area)
+        recipe.frame.flip()
+        #expect(isNear(color(EditRender.apply(recipe, to: base), 0.25, 0.133), red))
+        #expect(isNear(color(EditRender.apply(recipe, to: base), 0.75, 0.133), white))
+    }
+
+    @Test func pipetteReadsTheRightPlace() throws {
+        let image = try #require(EditRender.context.createCGImage(quarters(), from: CGRect(x: 0, y: 0, width: 400, height: 300), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.displayP3)))
+        for (point, wanted) in [(CGPoint(x: 0.1, y: 0.1), red), (CGPoint(x: 0.9, y: 0.1), green), (CGPoint(x: 0, y: 1), blue), (CGPoint(x: 1, y: 1), white)] {
+            let raw = try #require(EditColor(of: image, at: point)).rawValue
+            #expect(isNear(SIMD3(raw >> 16, raw >> 8 & 0xFF, raw & 0xFF), wanted))
+        }
+    }
+}
+
+@Suite struct EditPenTests {
+    @Test func colorsSurviveUIKit() {
+        for color in [EditColor.white, .black, .red, EditColor(rawValue: 0x123456)] { #expect(EditColor(color.ui) == color) }
+        #expect(EditColor.white.isLight && !EditColor.black.isLight)
+    }
+
+    @Test func penIsKeptAsItWas() throws {
+        var pen = EditPen()
+        (pen.kind, pen.color) = (.marker, EditColor(rawValue: 0x38BDF8))
+        pen.line = .init(width: 0.8, opacity: 0.3)
+        #expect(try JSONDecoder().decode(EditPen.self, from: JSONEncoder().encode(pen)) == pen)
+        #expect(pen.isSound && pen.line.opacity == 0.3)
+        pen.kind = .pen
+        #expect(pen.line.opacity == 1)
+        pen.line.opacity = 4
+        #expect(!pen.isSound)
+    }
+
+    private func outline(_ count: Int, _ place: (Double) -> CGPoint) -> [CGPoint] { (0...count).map { place(Double($0) / Double(count)) } }
+
+    @Test func findsWhatWasMeant() {
+        let wobble = { (part: Double) in sin(part * 40) * 2 }
+        #expect(EditShape.find(in: outline(40) { CGPoint(x: 20 + $0 * 200, y: 50 + wobble($0)) })?.kind == .line)
+        let round = EditShape.find(in: outline(60) { CGPoint(x: 150 + cos($0 * 6.2) * (80 + wobble($0)), y: 150 + sin($0 * 6.2) * (50 + wobble($0))) })
+        #expect(round?.kind == .ellipse)
+        let corners = [CGPoint(x: 20, y: 20), CGPoint(x: 220, y: 20), CGPoint(x: 220, y: 120), CGPoint(x: 20, y: 120), CGPoint(x: 20, y: 24)]
+        let square = zip(corners, corners.dropFirst()).flatMap { from, to in
+            (0..<20).map { step in
+                let part = Double(step) / 20
+                return CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part)
+            }
+        }
+        #expect(EditShape.find(in: square)?.kind == .rectangle)
+        // A wave, a scribble and a dot stay as they are.
+        #expect(EditShape.find(in: outline(60) { CGPoint(x: $0 * 200, y: 100 + sin($0 * 12) * 40) }) == nil)
+        #expect(EditShape.find(in: outline(200) { CGPoint(x: 100 + cos($0 * 40) * 60 * $0, y: 100 + sin($0 * 31) * 60) }) == nil)
+        #expect(EditShape.find(in: [.zero]) == nil)
+    }
+
+    @Test func almostStraightBecomesStraight() {
+        #expect(EditShape(kind: .line, from: .zero, to: CGPoint(x: 100, y: 3)).snapped.to == CGPoint(x: 100, y: 0))
+        #expect(EditShape(kind: .ellipse, from: .zero, to: CGPoint(x: -100, y: 97)).snapped.to == CGPoint(x: -100, y: 100))
+        #expect(EditShape(kind: .rectangle, from: .zero, to: CGPoint(x: 100, y: 50)).snapped.to == CGPoint(x: 100, y: 50))
+    }
+
+    /// Small enough for the backup, which keeps 16 KiB.
+    @Test func shapesAreSmall() throws {
+        var recipe = EditRecipe()
+        recipe.markup.drawing = PKDrawing(strokes: EditShape.Kind.allCases.map { EditShape(kind: $0, from: CGPoint(x: 10, y: 10), to: CGPoint(x: 300, y: 200)).stroke(.red, opacity: 1, width: 8) }).dataRepresentation()
+        #expect(try recipe.kept().utf8.count < 8192)
     }
 }

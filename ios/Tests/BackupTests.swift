@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import PhotoClient
+import Photos
 import Testing
 import UIKit
 @testable import PhotosApp
@@ -141,4 +142,96 @@ struct BackupUnitTests {
     news.lost.add(1, 0)
     let kept = try JSONDecoder().decode(SyncNews.self, from: JSONEncoder().encode(news))
     #expect(kept == news && kept.returned.files == 5 && kept.returned.albums == 1 && kept.lost.files == 1)
+}
+
+struct BackupScopeTests {
+    private func ledger(_ entries: [BackupLedger.Entry] = []) -> BackupLedger {
+        var ledger = BackupLedger(url: URL.temporaryDirectory.appending(path: UUID().uuidString))
+        ledger.set(entries)
+        return ledger
+    }
+
+    private func names(saved: [String] = [], waiting: [String] = []) -> BackupNames {
+        BackupNames(saved.map { LocalFile(localId: $0, fileId: "file-\($0)", state: .saved) } + waiting.map { LocalFile(localId: $0, fileId: "file-\($0)", state: .waiting) })
+    }
+
+    @Test func noAlbumMeansNothing() {
+        var settings = BackupSettings()
+        #expect(!settings.savesNothing && settings.savesEveryKind)
+        settings.albums = []
+        #expect(settings.savesNothing)
+        settings.albums = ["a"]
+        #expect(!settings.savesNothing)
+        (settings.photos, settings.videos) = (false, false)
+        #expect(!settings.savesNothing && !settings.savesEveryKind)
+        settings.screenshots = false
+        #expect(settings.savesNothing)
+    }
+
+    @Test func goingBackToAlbumsKeepsTheChoice() {
+        var settings = BackupSettings()
+        settings.saveAlbumsOnly(true)
+        #expect(settings.albums == [])
+        settings.albums = ["a", "b"]
+        settings.saveAlbumsOnly(false)
+        #expect(settings.albums == nil)
+        settings.saveAlbumsOnly(true)
+        #expect(settings.albums == ["a", "b"])
+    }
+
+    @Test func knowsWhenLessIsWanted() {
+        let all = BackupSettings()
+        var some = all
+        some.albums = ["a", "b"]
+        var fewer = some
+        fewer.albums = ["a"]
+        var noVideos = all
+        noVideos.videos = false
+        #expect(some.leavesOutMore(than: all) && fewer.leavesOutMore(than: some) && noVideos.leavesOutMore(than: all))
+        #expect(!all.leavesOutMore(than: some) && !some.leavesOutMore(than: fewer) && !all.leavesOutMore(than: noVideos) && !some.leavesOutMore(than: some))
+    }
+
+    /// Settings of a version before must not be lost, or everything would be saved again without being asked.
+    @Test func readsOlderSettings() throws {
+        let old = Data(#"{"isOn":true,"albums":["a"],"photos":true,"videos":false,"screenshots":true,"usesCellular":true}"#.utf8)
+        let settings = try JSONDecoder().decode(BackupSettings.self, from: old)
+        #expect(settings.isOn && settings.albums == ["a"] && !settings.videos && settings.usesCellular && settings.formerAlbums == nil)
+        let line = Data(#"{"id":"x","signature":"s","names":["x"],"isSettled":true,"isTrashed":false,"isExcluded":false,"hasSmallVideo":false}"#.utf8)
+        #expect(try JSONDecoder().decode(BackupLedger.Entry.self, from: line).isKept == nil)
+    }
+
+    @Test func onlyUntouchedPhotosLeaveTheQueue() {
+        let entry = BackupLedger.Entry(id: "x", signature: "s", names: ["x", "x#video"])
+        let waiting = names(waiting: ["x", "x#video"])
+        #expect(BackupPlan.mayDrop("x", ledger: ledger(), names: waiting))
+        #expect(BackupPlan.mayDrop("x", ledger: ledger([entry]), names: waiting))
+        // Asked for by hand, right now or before.
+        #expect(!BackupPlan.mayDrop("x", ledger: ledger(), names: waiting, asked: ["x"]))
+        var kept = entry
+        kept.isKept = true
+        #expect(!BackupPlan.mayDrop("x", ledger: ledger([kept]), names: waiting))
+        // Half of a Live Photo has arrived, and a newer version of a saved photo.
+        #expect(!BackupPlan.mayDrop("x", ledger: ledger([entry]), names: names(saved: ["x"], waiting: ["x#video"])))
+        var settled = entry
+        settled.isSettled = true
+        #expect(!BackupPlan.mayDrop("x", ledger: ledger([settled]), names: waiting))
+    }
+
+    @Test(.enabled(if: PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized)) func plansOnlyChosenAlbums() async throws {
+        let asset = try #require(PhotoSource.all.fetch().firstObject)
+        let id = asset.localIdentifier
+        var settings = BackupSettings(albums: [])
+        var plan = await BackupPlan.make(settings: settings, ledger: ledger(), names: names(waiting: [id, "gone"]))
+        #expect(plan.total == 0 && plan.todo.isEmpty && plan.dropped == [id] && plan.missingAlbums.isEmpty)
+        plan = await BackupPlan.make(settings: settings, ledger: ledger(), names: names(waiting: [id]), asked: [id])
+        #expect(plan.total == 1 && plan.unsaved == [id] && plan.dropped.isEmpty && plan.todo.isEmpty)
+        settings.albums = ["not there"]
+        plan = await BackupPlan.make(settings: settings, ledger: ledger(), names: names())
+        #expect(plan.total == 0 && plan.missingAlbums == ["not there"])
+        plan = await BackupPlan.make(settings: BackupSettings(), ledger: ledger(), names: names(waiting: [id]))
+        #expect(plan.total > 0 && plan.dropped.isEmpty)
+        settings.albums = [BackupSettings.favorites]
+        plan = await BackupPlan.make(settings: settings, ledger: ledger(), names: names())
+        #expect(plan.missingAlbums.isEmpty && plan.total <= PhotoSource.all.fetch().count)
+    }
 }

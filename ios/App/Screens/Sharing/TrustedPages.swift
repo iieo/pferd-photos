@@ -11,31 +11,31 @@ struct TrustedPage: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let errorMessage { FormError(text: errorMessage).padding(16) }
+        VStack(alignment: .leading, spacing: 20) {
+            if let errorMessage { FormError(text: errorMessage).padding(.horizontal, 16) }
             if isLoaded {
                 if let request = account.accessRequest { AccessRequestCard(request: request) { open(.changeKey(.remove)) } }
                 if let contact {
-                    DetailRow(icon: "person", title: Text(verbatim: account.fullName(of: contact.accountId, contact.email)), detail: Text("Kommt \(contact.waitDays) Tage nach einer Anfrage in dein Konto"), leadsSomewhere: false).accessibilityIdentifier("trusted-contact")
-                    Line()
-                    Button { open(.trustedFind) } label: { RowLabel(icon: "person.2", title: "Andere Person wählen") }.accessibilityIdentifier("trusted-replace")
-                    Line()
-                    Button { open(.changeKey(.remove)) } label: { RowLabel(icon: "person.badge.minus", title: "Vertrauensperson entfernen").foregroundStyle(Theme.danger) }.accessibilityIdentifier("trusted-remove")
-                    Hint("Für beides bekommst du einen neuen Recovery Key, weil die bisherige Person den alten hat.").padding(16)
+                    RowGroup(note: "Für beides bekommst du einen neuen Recovery Key, weil die bisherige Person den alten hat.") {
+                        DetailRow(icon: "person", title: Text(verbatim: account.fullName(of: contact.accountId, contact.email)), detail: Text("Kommt \(contact.waitDays) Tage nach einer Anfrage in dein Konto"), leadsSomewhere: false).accessibilityIdentifier("trusted-contact")
+                        Button { open(.trustedFind) } label: { RowLabel(icon: "person.2", title: "Andere Person wählen") }.accessibilityIdentifier("trusted-replace")
+                        Button { open(.changeKey(.remove)) } label: { RowLabel(icon: "person.badge.minus", title: "Vertrauensperson entfernen").foregroundStyle(Theme.danger) }.accessibilityIdentifier("trusted-remove")
+                    }
                 } else {
-                    Hint("Verlierst du Passwort und Recovery Key, kommt diese Person nach einer Wartezeit in dein Konto und kann dir helfen. Fragt sie an, bekommst du eine E-Mail und kannst ablehnen.").padding(16)
-                    Button { open(.trustedFind) } label: { RowLabel(icon: "person.badge.plus", title: "Person auswählen") }.accessibilityIdentifier("trusted-choose")
+                    RowGroup(note: "Verlierst du Passwort und Recovery Key, kommt diese Person nach einer Wartezeit in dein Konto und kann dir helfen. Fragt sie an, bekommst du eine E-Mail und kannst ablehnen.") {
+                        Button { open(.trustedFind) } label: { RowLabel(icon: "person.badge.plus", title: "Person auswählen") }.accessibilityIdentifier("trusted-choose")
+                    }
                 }
-                if !others.isEmpty {
-                    SectionTitle(text: "Du bist Vertrauensperson für").padding(.top, 10)
+                RowGroup(title: "Du bist Vertrauensperson für") {
                     ForEach(others, id: \.accountId) { other in
                         Button { open(.trustedAccess(other.accountId)) } label: { DetailRow(icon: "person", title: Text(verbatim: account.fullName(of: other.accountId, other.email)), detail: other.note) }
                             .accessibilityIdentifier("trusted-\(other.email)")
-                        Line()
                     }
                 }
             } else if errorMessage == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
         }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
         .buttonStyle(.plain)
         .task(id: account.accessRequest) { await load() }
     }

@@ -8,15 +8,6 @@ final class EditModel {
     enum Phase: Equatable { case opening(Double?), ready, failed(String) }
     enum Tool: String, CaseIterable, Identifiable { case look, crop, cover, draw, live, trim; var id: String { rawValue } }
 
-    struct Pen: Equatable {
-        enum Kind { case pen, marker, eraser, words }
-        var kind = Kind.pen
-        /// White, otherwise black.
-        var isLight = true
-        /// In the units of `EditMarkup`.
-        var width = 8.0
-    }
-
     let item: PhotoItem
     private(set) var phase = Phase.opening(nil)
     private(set) var history = EditHistory(EditRecipe())
@@ -31,10 +22,14 @@ final class EditModel {
     /// Suggested by the picture itself, in degrees.
     private(set) var horizon: Double?
     var errorMessage: String?
-    var tool = Tool.look { didSet { if tool != oldValue { selection = nil; render() } } }
+    var tool = Tool.look { didSet { if tool != oldValue { (selection, isPicking) = (nil, false); render() } } }
     /// The cover or the words that are being changed.
     var selection: UUID?
-    var pen = Pen()
+    var pen = EditPen.last
+    /// For the double tap on the Apple Pencil.
+    @ObservationIgnored private var penBefore = EditPen.Kind.eraser
+    /// The next touch on the picture chooses the color.
+    var isPicking = false
     var showsBefore = false { didSet { if showsBefore != oldValue { render() } } }
 
     // Films
@@ -44,6 +39,8 @@ final class EditModel {
     @ObservationIgnored private var small: EditSmall?
     @ObservationIgnored private var rendering: Task<Void, Never>?
     @ObservationIgnored private var wish: Wish?
+    /// What the picture shows or will show next.
+    @ObservationIgnored private var shownWish: Wish?
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var savingTask: Task<Void, Never>?
     @ObservationIgnored private var automatic: [EditControl: Double]?
@@ -104,7 +101,30 @@ final class EditModel {
         rendering?.cancel()
         player?.pause()
         source?.close()
+        pen.keep()
     }
+
+    // MARK: Drawing
+
+    func choose(_ kind: EditPen.Kind) {
+        if kind != pen.kind { penBefore = pen.kind }
+        pen.kind = kind
+        isPicking = false
+        if kind != .words { selection = nil }
+    }
+
+    func choosePenBefore() { choose(penBefore) }
+    func switchEraser() { choose(pen.kind == .eraser ? (penBefore == .eraser ? .pen : penBefore) : .eraser) }
+
+    /// The words that are being changed get it as well.
+    func use(_ color: EditColor, isFinal: Bool = true) {
+        pen.color = color
+        guard tool == .draw, let index = recipe.markup.texts.firstIndex(where: { $0.id == selection }) else { return }
+        change(isFinal: isFinal) { $0.markup.texts[index].paint(color) }
+    }
+
+    /// The color of the photo at a point that goes from 0 to 1.
+    func color(at point: CGPoint) -> EditColor? { picture?.cgImage.flatMap { EditColor(of: $0, at: point) } }
 
     // MARK: Changes
 
@@ -190,7 +210,7 @@ final class EditModel {
 
     // MARK: Preview
 
-    private struct Wish {
+    private struct Wish: Equatable {
         let recipe: EditRecipe
         let parts: EditRender.Parts
         let isSmall: Bool
@@ -205,11 +225,17 @@ final class EditModel {
             shown = EditRecipe()
             shown.frame = recipe.frame
         }
-        wish = Wish(recipe: shown, parts: EditRender.Parts(isCut: tool != .crop, hasLines: tool != .draw || showsBefore), isSmall: isMoving)
+        // While drawing, lines and words lie on top of the picture.
+        let isMarked = tool != .draw || showsBefore
+        if !isMarked { shown.markup = EditMarkup() }
+        let next = Wish(recipe: shown, parts: EditRender.Parts(isCut: tool != .crop, hasLines: isMarked, hasWords: isMarked), isSmall: isMoving)
+        // A new line does not change the picture below.
+        if wish == nil, let shownWish, shownWish.recipe == next.recipe, shownWish.parts == next.parts, isMoving || !shownWish.isSmall { return }
+        wish = next
         guard rendering == nil else { return }
         rendering = Task {
             while let next = wish, !Task.isCancelled {
-                wish = nil
+                (wish, shownWish) = (nil, next)
                 if let image = await small?.render(next.recipe, next.parts, isSmall: next.isSmall) { picture = UIImage(cgImage: image) }
             }
             rendering = nil
@@ -225,7 +251,7 @@ final class EditModel {
                 let moment = recipe.film.keyTime
                 guard let new = try? await EditSmall(source, at: moment) else { break }
                 shown = .some(moment)
-                (small, size, automatic) = (new, new.fullSize, nil)
+                (small, size, automatic, shownWish) = (new, new.fullSize, nil, nil)
                 render()
             }
             loading = nil

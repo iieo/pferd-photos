@@ -36,12 +36,14 @@ struct EditPage: View {
                 } else {
                     stage
                     // The tools need about the same room, so the picture keeps its size when another one is chosen.
-                    controls.frame(minHeight: 178, alignment: .bottom).frame(maxWidth: 640)
+                    controls.frame(minHeight: 192, alignment: .bottom).frame(maxWidth: 640)
                     tools.frame(maxWidth: 640)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The keyboard of a question must not make the picture smaller.
+        .ignoresSafeArea(.keyboard)
         .background(Color.black.ignoresSafeArea())
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
@@ -139,6 +141,7 @@ struct EditPage: View {
         EditStage(model: model)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            .contentShape(.interaction, .rect)
             .accessibilityElement(children: .contain)
     }
 

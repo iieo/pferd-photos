@@ -27,6 +27,8 @@ nonisolated struct PhotoNote: Codable, Sendable, Equatable {
     var sum: String?
     /// The rows of this photo in the `MeaningFile`.
     var meaning: UInt32?
+    /// A QR code can be seen. `nil` when nobody has looked yet.
+    var hasCode: Bool?
     var isRemoved = false
 }
 

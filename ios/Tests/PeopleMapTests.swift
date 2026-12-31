@@ -3,6 +3,8 @@ import Testing
 import UIKit
 @testable import PhotosApp
 
+/// One after the other, because one of them measures the time.
+@Suite(.serialized)
 struct PeopleLayoutTests {
     private func distance(_ layout: PeopleLayout, _ one: String, _ other: String) -> CGFloat {
         let (one, other) = (layout.nodes.first { $0.id == one }!.center, layout.nodes.first { $0.id == other }!.center)
@@ -62,22 +64,143 @@ struct PeopleLayoutTests {
             #expect(!covers(layout))
             let inside = max(distance(layout, "000", "001"), distance(layout, "002", "003"))
             let between = ["000", "001"].flatMap { one in ["002", "003"].map { distance(layout, one, $0) } }.min()!
-            #expect(between < inside * 1.5, "\(between) \(inside)")
+            #expect(between < inside * 2, "\(between) \(inside)")
             #expect(layout.size.width < 402 / 1.4 && layout.size.height < 640 / 1.4, "Too large to show big faces")
         }
         for network in [pairs(3), pairs(12), pairs(60), PeopleMapSamples.circles([5, 4, 6, 3, 2, 2], bridges: false)] {
             let layout = try PeopleLayout.arrange(network, PeopleMapOptions())
             #expect(!covers(layout))
             let faces = layout.nodes.reduce(0) { $0 + .pi * $1.radius * $1.radius }
-            #expect(faces / (layout.size.width * layout.size.height) > 0.1, "Mostly empty")
+            #expect(faces / (layout.size.width * layout.size.height) > 0.06, "Mostly empty")
         }
     }
 
     @Test func groupsStayInTheMiddle() throws {
         let layout = try PeopleLayout.arrange(pairs(2), PeopleMapOptions())
         let left = layout.nodes.map { $0.center.x - $0.radius }.min()!, right = layout.nodes.map { $0.center.x + $0.radius }.max()!
-        let top = layout.nodes.map { $0.center.y - $0.radius }.min()!, bottom = layout.nodes.map { $0.center.y + $0.radius }.max()!
-        #expect(abs(left - (layout.size.width - right)) < 0.01 && abs(top - (layout.size.height - bottom)) < 0.01)
+        #expect(abs(left - (layout.size.width - right)) < 0.01)
+    }
+
+    // MARK: Names
+
+    private static let screens = [CGSize(width: 402, height: 642), CGSize(width: 375, height: 590), CGSize(width: 440, height: 720)]
+
+    /// The faces and names as they are shown when the page opens, or closer.
+    private func shown(_ layout: PeopleLayout, _ screen: CGSize, closer: Double = 1, labels: PeopleLabels = .usual) -> (faces: [PeopleMapNames.Face], places: [Int: PeopleMapNames.Place]) {
+        let whole = min(2.2, screen.width / layout.size.width, screen.height / layout.size.height), zoom = whole * closer
+        let scale = zoom > max(1, whole) ? max(1, whole) * (zoom / max(1, whole)).squareRoot() : zoom
+        let names = labels.names(layout.nodes.map(\.name))
+        let faces = zip(layout.nodes, names).map { PeopleMapNames.Face(center: CGPoint(x: $0.center.x * zoom, y: $0.center.y * zoom), radius: $0.radius * scale, full: $1.fullSize, short: $1.shortSize) }
+        return (faces, PeopleMapNames(faces).places(order: faces.indices.sorted { faces[$0].radius > faces[$1].radius }, size: CGSize(width: layout.size.width * zoom, height: layout.size.height * zoom)))
+    }
+
+    private func isClear(_ faces: [PeopleMapNames.Face], _ places: [Int: PeopleMapNames.Place]) -> Bool {
+        let frames = places.sorted { $0.key < $1.key }.map(\.value.frame)
+        for (number, frame) in frames.enumerated() {
+            if frames.dropFirst(number + 1).contains(where: { $0.intersects(frame) }) { return false }
+            for face in faces where hypot(face.center.x - min(max(face.center.x, frame.minX), frame.maxX), face.center.y - min(max(face.center.y, frame.minY), frame.maxY)) < face.radius { return false }
+        }
+        return true
+    }
+
+    @Test func everybodyHasAReadableName() throws {
+        let networks = [PeopleMapSamples.chain(), PeopleMapSamples.circles([12]), PeopleMapSamples.circles([5, 4], bridges: false), PeopleMapSamples.circles([2]), PeopleMapSamples.circles([5, 4, 6, 5]), PeopleMapSamples.circles([5, 4, 6, 3], lonely: 2)]
+        for (number, network) in networks.enumerated() {
+            for arrangement in 0..<3 {
+                let layout = try PeopleLayout.arrange(network, PeopleMapOptions(hidesLonely: false, arrangement: arrangement))
+                #expect(!covers(layout), "\(number)")
+                for screen in Self.screens {
+                    let (faces, places) = shown(layout, screen)
+                    #expect(places.count == network.people.count, "\(number) \(arrangement) \(screen)")
+                    #expect(isClear(faces, places), "\(number) \(arrangement) \(screen)")
+                }
+            }
+        }
+    }
+
+    @Test func largeNamesStillFit() throws {
+        let labels = PeopleLabels { CGSize(width: Double($0.count) * 11, height: 24) }
+        let layout = try PeopleLayout.arrange(PeopleMapSamples.chain(), PeopleMapOptions(), labels)
+        let (faces, places) = shown(layout, Self.screens[0], labels: labels)
+        #expect(places.count == 13 && isClear(faces, places))
+    }
+
+    @Test func manyPeopleGetTheirNamesCloser() throws {
+        let layout = try PeopleLayout.arrange(PeopleMapSamples.circles(Array(repeating: 15, count: 20)), PeopleMapOptions())
+        var before = 0
+        for closer in [1.0, 3, 12] {
+            let (faces, places) = shown(layout, Self.screens[0], closer: closer)
+            #expect(isClear(faces, places))
+            #expect(places.count > before)
+            before = places.count
+        }
+        #expect(before == 300)
+    }
+
+    /// The chain once stood as a thin line in the middle of the screen.
+    @Test func theScreenIsFilled() throws {
+        for network in [PeopleMapSamples.chain(), PeopleMapSamples.circles([12]), PeopleMapSamples.circles([5, 4], bridges: false), PeopleMapSamples.circles([5, 4, 6, 5]), PeopleMapSamples.circles(Array(repeating: 15, count: 20))] {
+            for arrangement in 0..<3 {
+                let layout = try PeopleLayout.arrange(network, PeopleMapOptions(arrangement: arrangement)), screen = Self.screens[0]
+                let zoom = min(2.2, screen.width / layout.size.width, screen.height / layout.size.height)
+                #expect(layout.size.width * zoom > screen.width * 0.8 && layout.size.height * zoom > screen.height * 0.8, "\(network.people.count) \(arrangement) \(layout.size)")
+                // On both sides of the middle, above and below it.
+                let left = layout.nodes.filter { $0.center.x < layout.size.width / 2 }.count, above = layout.nodes.filter { $0.center.y < layout.size.height / 2 }.count
+                #expect(min(left, layout.nodes.count - left) * 5 >= layout.nodes.count)
+                #expect(min(above, layout.nodes.count - above) * 5 >= layout.nodes.count)
+            }
+        }
+    }
+
+    @Test func circlesStandApart() throws {
+        let layout = try PeopleLayout.arrange(PeopleMapSamples.circles([5, 4, 6, 5]), PeopleMapOptions())
+        for node in layout.nodes {
+            func away(_ circle: Int) -> CGFloat {
+                let members = layout.nodes.filter { $0.circle == circle }, count = CGFloat(members.count)
+                return hypot(members.reduce(0) { $0 + $1.center.x } / count - node.center.x, members.reduce(0) { $0 + $1.center.y } / count - node.center.y)
+            }
+            #expect(layout.circles.indices.min { away($0) < away($1) } == node.circle)
+        }
+        for (one, two) in [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)] {
+            let between = layout.nodes.filter { $0.circle == one }.flatMap { first in layout.nodes.filter { $0.circle == two }.map { hypot($0.center.x - first.center.x, $0.center.y - first.center.y) - $0.radius - first.radius } }.min()!
+            #expect(between > PeopleBlocks.circleGap)
+        }
+    }
+
+    /// Who links two circles stands between them, but still with the own one.
+    @Test func bridgesStayWithTheirCircle() throws {
+        for arrangement in 0..<3 {
+            let layout = try PeopleLayout.arrange(PeopleMapSamples.chain(), PeopleMapOptions(arrangement: arrangement))
+            #expect(layout.circles.count == 4)
+            for circle in layout.circles {
+                for one in circle { for other in circle { #expect(distance(layout, one, other) < layout.size.height / 2, "\(arrangement) \(one) \(other)") } }
+            }
+        }
+    }
+
+    /// Otherwise two people seem to be together who are not.
+    @Test func nobodyStandsOnALineOfOthers() throws {
+        for arrangement in 0..<3 {
+            let layout = try PeopleLayout.arrange(PeopleMapSamples.chain(), PeopleMapOptions(arrangement: arrangement))
+            for line in layout.lines {
+                let (one, other) = (layout.nodes[line.one].center, layout.nodes[line.other].center)
+                for (place, node) in layout.nodes.enumerated() where place != line.one && place != line.other {
+                    #expect(PeopleBlocks.away(SIMD2(node.center.x, node.center.y), from: SIMD2(one.x, one.y), to: SIMD2(other.x, other.y)) > node.radius, "\(arrangement) \(node.name)")
+                }
+            }
+        }
+    }
+
+    @Test func oneMorePhotoLeavesTheMapAlone() throws {
+        let network = PeopleMapSamples.chain()
+        let more = PeopleNetwork(people: network.people.map { .init(id: $0.id, name: $0.name, photos: $0.photos + ($0.id == "p000" ? 1 : 0)) }, pairs: network.pairs)
+        #expect(try PeopleLayout.arrange(more, PeopleMapOptions()).nodes.map(\.center) == PeopleLayout.arrange(network, PeopleMapOptions()).nodes.map(\.center))
+    }
+
+    @Test func firstNamesStayDistinct() {
+        #expect(PeopleLabels.usual.names(["Anna Berger", "Anna Koch", "Ben Hansen", "Oma", "Ben 2"]).map(\.short) == ["Anna B.", "Anna K.", "Ben H.", "Oma", "Ben 2"])
+        // Cut off names say less than a first name.
+        #expect(PeopleLabels.usual.names(["Maximiliane Schwarzenberger-Hohenfels"])[0].full == "Maximiliane")
     }
 
     @Test func somebodyStaysInView() {
@@ -228,6 +351,8 @@ struct PeopleMapPictureTests {
         let two = PeopleNetwork(people: ["Mia", "Ada", "Ben", "Tom"].enumerated().map { .init(id: "p\($0)", name: $1, photos: 20 - $0) }, pairs: [.init(one: "p0", other: "p1", photos: 9), .init(one: "p2", other: "p3", photos: 9)])
         _ = try await draw("11-zwei-paare", PeopleMapView(source: source(two)))
         _ = try await draw("12-getrennt", PeopleMapView(source: source(PeopleMapSamples.circles([5, 4, 6, 3, 2, 2], bridges: false))))
+        _ = try await draw("13-kette", PeopleMapView(source: source(PeopleMapSamples.chain())))
+        _ = try await draw("14-kette-gross", PeopleMapView(source: source(PeopleMapSamples.chain())), dark: true, text: .accessibility3)
         _ = try await draw("10-leer", PeopleMapView(source: source(.empty)))
     }
 

@@ -31,7 +31,6 @@ struct PhotoPager: View {
     @State private var screenHeight: CGFloat = 0
     @State private var infoContentHeight: CGFloat = 180
     @State private var isPulledDown = false
-    @GestureState private var isPulling = false
     @AccessibilityFocusState private var isInfoFocused: Bool
 
     enum Panel: String, Identifiable {
@@ -54,7 +53,7 @@ struct PhotoPager: View {
                 header
                 ReceiptBar()
             }
-            Pages(list: list, index: $index, isInfoOpen: isInfoOpen, onTap: tapPhoto, onDrag: dragInfo, onDragEnd: { endInfoDrag($0, velocity: $1) }, onInfo: { showInfo(true) })
+            Pages(list: list, index: $index, subjectActions: source == .trash ? nil : actions, isInfoOpen: isInfoOpen, onTap: tapPhoto, onDrag: dragInfo, onDragEnd: { endInfoDrag($0, velocity: $1) }, onInfo: { showInfo(true) })
                 .ignoresSafeArea(edges: isImmersive ? .all : [])
                 .overlay(alignment: .top) { if !isImmersive, list.stack(of: item) != nil { stackButton } }
             if !isImmersive {
@@ -77,7 +76,6 @@ struct PhotoPager: View {
         }
         .onChange(of: library.revision) { Task { await refresh() } }
         // A swipe to the home screen takes the finger away without an end.
-        .onChange(of: isPulling) { if !isPulling, infoDrag != 0 { endInfoDrag(0, velocity: 0) } }
         .onChange(of: usesPanel) { isInfoOpen = false }
         .onChange(of: album.map { LockedAlbums.shared.isClosed($0.id) } ?? false) { if $1 { dismiss() } }
         .accessibilityAction(.escape) { if isInfoOpen { setInfo(open: false) } else { dismiss() } }
@@ -181,7 +179,7 @@ struct PhotoPager: View {
         ])
         .padding(.vertical, 8)
         .background(Theme.background)
-        .highPriorityGesture(pull)
+        .gesture(InfoPull(isEnabled: true, onMove: dragInfo, onEnd: endInfoDrag))
     }
 
     private var edit: ActionBar.Item {
@@ -246,18 +244,10 @@ struct PhotoPager: View {
         .frame(height: fullInfoHeight)
         .frame(height: infoHeight, alignment: .top)
         .clipped()
-        .simultaneousGesture(pull, isEnabled: infoContentHeight <= fullInfoHeight)
+        .gesture(InfoPull(isEnabled: infoContentHeight <= fullInfoHeight, onMove: dragInfo, onEnd: endInfoDrag))
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < -50 } action: { isPulledDown = $1 }
         .onScrollPhaseChange { if $0 == .interacting, $1 != .interacting, isPulledDown { setInfo(open: false) } }
         .accessibilityHidden(!isInfoOpen)
-    }
-
-    /// Global, because the views themselves move with the finger.
-    private var pull: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($isPulling) { _, isPulling, _ in isPulling = true }
-            .onChanged { dragInfo($0.translation.height) }
-            .onEnded { endInfoDrag($0.translation.height, velocity: $0.velocity.height) }
     }
 
     /// In landscape and with very large text there is no room next to the photo, a sheet opens instead.
@@ -339,6 +329,8 @@ struct PhotoPager: View {
 private struct Pages: UIViewControllerRepresentable {
     let list: PhotoList
     @Binding var index: Int
+    /// For what is lifted out of a photo. In the trash nothing is shared or copied.
+    let subjectActions: PhotoActions?
     let isInfoOpen: Bool
     let onTap: () -> Void
     let onDrag: (CGFloat) -> Void
@@ -411,7 +403,7 @@ private struct Pages: UIViewControllerRepresentable {
         private func page(_ index: Int) -> UIViewController? {
             guard index >= 0, index < parent.list.count else { return nil }
             let item = parent.list.item(at: index)
-            let page: AssetPage = item.isVideo ? VideoPage(item: item) : PhotoPage(item: item) { [weak self] in self?.parent.onTap() }
+            let page: AssetPage = item.isVideo ? VideoPage(item: item) : PhotoPage(item: item, subjectActions: parent.subjectActions) { [weak self] in self?.parent.onTap() }
             page.index = index
             page.onInfo = { [weak self] in self?.parent.onInfo() }
             return page
@@ -478,11 +470,14 @@ private final class PhotoPage: AssetPage, UIScrollViewDelegate {
     private var original: Task<Void, Never>?
     private var isLoaded = false
     private lazy var text = TextInPicture(imageView)
+    private let subjectActions: PhotoActions?
+    private var subject: SubjectLift?
     private var isShown = false
     override var isZoomed: Bool { scroll.zoomScale > 1 }
-    override var isSelecting: Bool { text.isSelecting }
+    override var isSelecting: Bool { text.isSelecting || subject?.isActive == true }
 
-    init(item: PhotoItem, onTap: @escaping () -> Void) {
+    init(item: PhotoItem, subjectActions: PhotoActions?, onTap: @escaping () -> Void) {
+        self.subjectActions = subjectActions
         self.onTap = onTap
         super.init(item: item)
     }
@@ -501,9 +496,10 @@ private final class PhotoPage: AssetPage, UIScrollViewDelegate {
         imageView.isAccessibilityElement = true
         imageView.accessibilityTraits = .image
         imageView.accessibilityLabel = DateText.accessibilityLabel(for: item)
-        imageView.accessibilityCustomActions = [infoAction]
         scroll.addSubview(imageView)
         view.addSubview(scroll)
+        subject = subjectActions.map { SubjectLift(item, imageView, in: scroll, $0) }
+        nameActions()
 
         let double = UITapGestureRecognizer(target: self, action: #selector(doubleTap))
         double.numberOfTapsRequired = 2
@@ -526,6 +522,7 @@ private final class PhotoPage: AssetPage, UIScrollViewDelegate {
             if let full {
                 self.imageView.image = full
                 self.isLoaded = true
+                self.subject?.isReady = true
                 self.findText()
             } else if !hasPreview { self.showFailure() }
         }
@@ -535,6 +532,7 @@ private final class PhotoPage: AssetPage, UIScrollViewDelegate {
         super.viewDidLayoutSubviews()
         guard scroll.zoomScale == 1 || imageView.bounds.size != scroll.bounds.size else { return }
         if imageView.bounds.size != scroll.bounds.size {
+            subject?.close()
             // The bars come and go, the person still looks at the same spot.
             let (zoom, area, before) = (scroll.zoomScale, scroll.contentSize, imageView.bounds.size)
             let center = CGPoint(x: (scroll.contentOffset.x + before.width / 2) / max(1, area.width), y: (scroll.contentOffset.y + before.height / 2) / max(1, area.height))
@@ -555,6 +553,7 @@ private final class PhotoPage: AssetPage, UIScrollViewDelegate {
         original = nil
         isShown = false
         text.stop()
+        subject?.stop()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -566,13 +565,28 @@ private final class PhotoPage: AssetPage, UIScrollViewDelegate {
     private func findText() {
         guard isShown, isLoaded else { return }
         text.look { [weak self] in
-            guard let self, !text.text.isEmpty else { return }
-            imageView.accessibilityCustomActions = [infoAction, UIAccessibilityCustomAction(name: String(localized: "Text im Bild kopieren")) { [weak self] _ in
-                UIPasteboard.general.string = self?.text.text
-                return true
-            }]
+            self?.nameActions()
         }
     }
+
+    private func nameActions() {
+        var actions = [infoAction]
+        if let subject {
+            actions.append(UIAccessibilityCustomAction(name: String(localized: "Motiv kopieren")) { [weak subject] _ in
+                subject?.copyAll()
+                return true
+            })
+        }
+        if !text.text.isEmpty {
+            actions.append(UIAccessibilityCustomAction(name: String(localized: "Text im Bild kopieren")) { [weak self] _ in
+                UIPasteboard.general.string = self?.text.text
+                return true
+            })
+        }
+        imageView.accessibilityCustomActions = actions
+    }
+
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { subject?.close() }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
@@ -587,7 +601,9 @@ private final class PhotoPage: AssetPage, UIScrollViewDelegate {
     }
 
     @objc private func singleTap(_ gesture: UITapGestureRecognizer) {
-        if !text.takesTap(at: gesture.location(in: imageView)) { onTap() }
+        if subject?.takesTap == true {
+            subject?.close()
+        } else if !text.takesTap(at: gesture.location(in: imageView)) { onTap() }
     }
 
     @objc private func doubleTap(_ gesture: UITapGestureRecognizer) {
@@ -664,5 +680,41 @@ private final class VideoPage: AssetPage {
         player.showsPlaybackControls = false
         player.view.backgroundColor = .clear
         playButton.isHidden = player.player == nil
+    }
+}
+
+/// Pulls the information up and down. As a gesture of UIKit it takes the touch away from a button it started on, and leaves moving sideways to the row of faces.
+private struct InfoPull: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    let onMove: (CGFloat) -> Void
+    let onEnd: (_ distance: CGFloat, _ velocity: CGFloat) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let speed = (gesture as? UIPanGestureRecognizer)?.velocity(in: nil) else { return false }
+            return abs(speed.y) > abs(speed.x)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { pan.isEnabled = isEnabled }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        // In the window, because the views themselves move with the finger.
+        let distance = pan.translation(in: nil).y
+        switch pan.state {
+        case .began, .changed: onMove(distance)
+        case .ended: onEnd(distance, pan.velocity(in: nil).y)
+        case .cancelled, .failed: onEnd(0, 0)
+        default: break
+        }
     }
 }

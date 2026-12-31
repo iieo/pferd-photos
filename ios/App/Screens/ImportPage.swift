@@ -20,7 +20,8 @@ struct ImportPage: View {
         }
         .font(.brand(16))
         .padding(.horizontal, 16)
-        .padding(.top, 4)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
         .fileImporter(isPresented: $choosesFiles, allowedContentTypes: [.folder, .zip], allowsMultipleSelection: true) { result in
             if let urls = try? result.get(), !urls.isEmpty { run.choose(urls) }
         }
@@ -50,12 +51,13 @@ struct ImportPage: View {
 
     private var scanning: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text(run.found == 0 ? "Wird durchgesehen" : "\(run.found) Dateien gefunden").monospacedDigit()
+            surface {
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text(run.found == 0 ? "Wird durchgesehen" : "\(run.found) Dateien gefunden").monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
             }
-            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            .accessibilityElement(children: .combine)
             quiet("Abbrechen") { run.pause() }
         }
     }
@@ -65,12 +67,12 @@ struct ImportPage: View {
     @ViewBuilder
     private var summary: some View {
         if let scan = run.scan {
-            VStack(alignment: .leading, spacing: 4) {
+            surface {
                 Text("\(scan.items.count) Fotos und Videos").font(.brand(20, .semibold, relativeTo: .title3)).accessibilityIdentifier("import-count")
                 Text(details(scan)).foregroundStyle(Theme.muted)
+                if !scan.trashed.isEmpty { Text("\(scan.trashed.count) Dateien lagen dort im Papierkorb und bleiben draußen.").foregroundStyle(Theme.muted) }
             }
-            if !scan.trashed.isEmpty { Text("\(scan.trashed.count) Dateien lagen dort im Papierkorb und bleiben draußen.").foregroundStyle(Theme.muted) }
-            if !scan.unreadable.isEmpty { names("\(scan.unreadable.count) Dateien ließen sich nicht lesen", scan.unreadable) }
+            RowGroup { names("\(scan.unreadable.count) Dateien ließen sich nicht lesen", scan.unreadable) }.padding(.horizontal, -16)
             if ImportRun.canUseBackup {
                 Picker("Wohin?", selection: $goesToBackup) {
                     Text("Auf dieses Gerät").tag(false)
@@ -101,9 +103,11 @@ struct ImportPage: View {
 
     private var running: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("\(run.done) von \(run.total) übernommen").font(.brand(20, .semibold, relativeTo: .title3)).monospacedDigit().accessibilityIdentifier("import-progress")
-            ProgressView(value: Double(run.done), total: Double(max(1, run.total))).tint(Theme.ink).accessibilityHidden(true)
-            Text(run.isWaiting ? "Wartet auf die Sicherung. Im Menü oben steht, woran es liegt." : run.phase == .sending ? "Die letzten Dateien werden gesendet." : "Lass die App dabei offen. Unterbrochen geht es später an derselben Stelle weiter.").foregroundStyle(Theme.muted)
+            surface {
+                Text("\(run.done) von \(run.total) übernommen").font(.brand(20, .semibold, relativeTo: .title3)).monospacedDigit().accessibilityIdentifier("import-progress")
+                ProgressView(value: Double(run.done), total: Double(max(1, run.total))).tint(Theme.ink).padding(.vertical, 6).accessibilityHidden(true)
+                Text(run.isWaiting ? "Wartet auf die Sicherung. Im Menü oben steht, woran es liegt." : run.phase == .sending ? "Die letzten Dateien werden gesendet." : "Lass die App dabei offen. Unterbrochen geht es später an derselben Stelle weiter.").foregroundStyle(Theme.muted)
+            }
             quiet("Anhalten") { run.pause() }
         }
         .font(.brand(16))
@@ -111,8 +115,10 @@ struct ImportPage: View {
 
     @ViewBuilder
     private func paused(_ problem: ImportRun.Problem?) -> some View {
-        Text(run.canResume ? "Import angehalten" : "Das hat nicht geklappt").font(.brand(20, .semibold, relativeTo: .title3))
-        Text(problem.map(text) ?? String(localized: "Es geht an derselben Stelle weiter. Nichts kommt doppelt.")).foregroundStyle(Theme.muted)
+        surface {
+            Text(run.canResume ? "Import angehalten" : "Das hat nicht geklappt").font(.brand(20, .semibold, relativeTo: .title3))
+            Text(problem.map(text) ?? String(localized: "Es geht an derselben Stelle weiter. Nichts kommt doppelt.")).foregroundStyle(Theme.muted)
+        }
         if run.canResume {
             Button { run.resume() } label: { Text("Fortsetzen").frame(maxWidth: .infinity) }
                 .buttonStyle(PrimaryButtonStyle())
@@ -142,11 +148,11 @@ struct ImportPage: View {
         let entries = run.log.map { Array($0.entries.values) } ?? []
         let added = entries.count { $0.outcome == .added || $0.outcome == .joined }
         let existing = entries.count { $0.outcome == .existing }
-        VStack(alignment: .leading, spacing: 4) {
+        surface {
             Label(added == 0 ? "Nichts Neues übernommen" : "\(added) Fotos und Videos übernommen", systemImage: "checkmark.circle").font(.brand(20, .semibold, relativeTo: .title3)).accessibilityIdentifier("import-report")
             if existing > 0 { Text("\(existing) waren schon da.").foregroundStyle(Theme.muted) }
         }
-        VStack(spacing: 4) { problems(entries, run.scan) }
+        RowGroup { problems(entries, run.scan) }.padding(.horizontal, -16)
         Button { run.finish() } label: { Text("Fertig").frame(maxWidth: .infinity) }
             .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("finish-import")
@@ -182,7 +188,16 @@ struct ImportPage: View {
             } label: {
                 Text(title).font(.brand(16, .medium)).multilineTextAlignment(.leading).frame(minHeight: 44)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 3)
         }
+    }
+
+    private func surface(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Theme.pale, in: .rect(cornerRadius: 16))
     }
 
     private func quiet(_ title: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {

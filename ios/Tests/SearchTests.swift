@@ -43,16 +43,6 @@ import UIKit
         #expect(Places.shared.words(latitude: 90, longitude: 180) == nil)
     }
 
-    @Test func exactLeavesOutWhatOnlyLooksLikeIt() throws {
-        var typed = SearchQuery(kinds: [.videos], terms: [["hund"]], meaning: "hund")
-        typed.others = [SearchQuery(meaning: "hund"), SearchQuery(terms: [["mund"]], meaning: "mund")]
-        let exact = try #require(typed.exact)
-        #expect(exact == SearchQuery(kinds: [.videos], terms: [["hund"]], others: [SearchQuery(terms: [["mund"]])]))
-        #expect(SearchQuery(meaning: "hund").exact == nil)
-        #expect(SearchQuery(kinds: [.videos]).exact == SearchQuery(kinds: [.videos]))
-        #expect(SearchQuery(meaning: "hund", others: [SearchQuery(terms: [["hund"]])]).exact == SearchQuery(terms: [["hund"]]))
-    }
-
     @Test func everyMotifHasAGermanWord() { #expect(SearchWords.german.count == 1303) }
 
     @Test func notesAreEncryptedAndSurviveACutFile() throws {

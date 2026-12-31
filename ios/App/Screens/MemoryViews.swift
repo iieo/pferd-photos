@@ -137,26 +137,21 @@ struct MemoryPage: View {
     @Environment(PhotoLibrary.self) private var library
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Hint("Fotos von heute aus früheren Jahren.").padding(.horizontal, 16).padding(.bottom, 6)
-            toggle("In der Übersicht", $isInOverview)
-            Line()
-            toggle("Im Widget", $isInWidget)
-            Hint("Für das Widget legt die App verkleinerte Bilder der nächsten zwei Wochen ab. Schaltest du es aus, werden sie gelöscht.").padding(16)
-            toggle("Reisealben vorschlagen", $suggestsTrips)
-            Hint("Nach ein paar Tagen weit weg von deinen üblichen Orten schlägt die App ein Album vor. Das erkennt nur dieses Gerät.").padding(.horizontal, 16).padding(.top, 10)
+        VStack(alignment: .leading, spacing: 20) {
+            Hint("Fotos von heute aus früheren Jahren.").padding(.horizontal, 32)
+            RowGroup(note: "Für das Widget legt die App verkleinerte Bilder der nächsten zwei Wochen ab. Schaltest du es aus, werden sie gelöscht.") {
+                ToggleRow(icon: "rectangle.grid.3x2", title: "In der Übersicht", isOn: $isInOverview)
+                ToggleRow(icon: "square.grid.2x2", title: "Im Widget", isOn: $isInWidget)
+            }
+            RowGroup(note: "Nach ein paar Tagen weit weg von deinen üblichen Orten schlägt die App ein Album vor. Das erkennt nur dieses Gerät.") {
+                ToggleRow(icon: "suitcase", title: "Reisealben vorschlagen", isOn: $suggestsTrips)
+            }
         }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
         .onChange(of: isInOverview) { hiddenOn = "" }
         .onChange(of: isInWidget) {
             if isInWidget { Task { await MemoryPictures.refresh(library) } } else { MemoryPictures.empty() }
         }
-    }
-
-    private func toggle(_ title: LocalizedStringKey, _ value: Binding<Bool>) -> some View {
-        Toggle(isOn: value) { Text(title).font(.brand(16, .medium)) }
-            .toggleStyle(InkToggleStyle())
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
-            .frame(minHeight: 50)
     }
 }

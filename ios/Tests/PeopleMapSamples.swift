@@ -29,4 +29,17 @@ enum PeopleMapSamples {
         for _ in 0..<lonely { people.append(Person(id: String(format: "p%03d", people.count), name: name(people.count), photos: random(1...20))) }
         return PeopleNetwork(people: people, pairs: pairs)
     }
+
+    /// Four circles in a row that only hang together through three people.
+    static func chain() -> PeopleNetwork {
+        let people = [("Anna Berger", 30), ("Viktor Gruber", 38), ("Christa Koch", 42), ("Jeremias Hansen", 34), ("Michael Hopf", 20), ("Sabine Walker", 22), ("Severin Nowak", 24), ("Jessica Meier", 20), ("Andreas Morgen", 26), ("Lukas Parma", 30), ("Rudi Brandt", 26), ("Andre Dorn", 28), ("Franz Rubin", 28)]
+        var shared: [Int: Int] = [:]
+        for (circle, photos) in [([0, 1, 2, 3], 14), ([1, 4, 5, 6], 12), ([7, 8], 14), ([2, 7], 8), ([2, 8, 9], 4), ([8, 9], 4), ([9, 10, 11, 12], 14)] {
+            for one in circle { for other in circle where one < other { shared[one * 100 + other, default: 0] += photos } }
+        }
+        func id(_ number: Int) -> String { String(format: "p%03d", number) }
+        return PeopleNetwork(
+            people: people.enumerated().map { Person(id: id($0), name: $1.0, photos: $1.1) },
+            pairs: shared.map { Pair(one: id($0.key / 100), other: id($0.key % 100), photos: $0.value) })
+    }
 }

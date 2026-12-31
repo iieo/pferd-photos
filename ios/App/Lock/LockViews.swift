@@ -9,40 +9,35 @@ struct LockPage: View {
     private var locks: LockedAlbums { .shared }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Toggle(isOn: Binding(get: { lock.isOn }, set: { isOn in run { try await lock.set(isOn) } })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("App sperren").font(.brand(16, .medium))
-                    Text("Öffnen mit Face ID, Touch ID oder dem Code des Geräts").font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
+        VStack(alignment: .leading, spacing: 20) {
+            RowGroup(note: "Solange die Sperre an ist, zeigt das Widget keine Fotos. Die Sicherung läuft weiter.") {
+                ToggleRow(icon: "lock", title: "App sperren", detail: "Öffnen mit Face ID, Touch ID oder dem Code des Geräts", isOn: Binding(get: { lock.isOn }, set: { isOn in run { try await lock.set(isOn) } }))
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("lock-app")
+                if let errorMessage { FormError(text: errorMessage).frame(maxWidth: .infinity, alignment: .leading).padding(16) }
+                if lock.isOn {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Nach dem Verlassen sperren").font(.brand(16, .medium)).accessibilityHidden(true)
+                        Picker("Nach dem Verlassen sperren", selection: Binding(get: { lock.minutes }, set: { minutes in run { try lock.setMinutes(minutes) } })) {
+                            ForEach(AppLock.delays, id: \.self) { $0 == 0 ? Text("Sofort").tag($0) : Text("\($0) Min.").tag($0) }
+                        }
+                        .pickerStyleForChoices()
+                        .accessibilityIdentifier("lock-delay")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                 }
             }
-            .toggleStyle(InkToggleStyle())
-            .disabled(isWorking)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .accessibilityIdentifier("lock-app")
-            if let errorMessage { FormError(text: errorMessage).padding(.horizontal, 16).padding(.vertical, 6) }
-            if lock.isOn {
-                Text("Nach dem Verlassen sperren").font(.brand(15, .medium)).padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 8).accessibilityHidden(true)
-                Picker("Nach dem Verlassen sperren", selection: Binding(get: { lock.minutes }, set: { minutes in run { try lock.setMinutes(minutes) } })) {
-                    ForEach(AppLock.delays, id: \.self) { $0 == 0 ? Text("Sofort").tag($0) : Text("\($0) Min.").tag($0) }
-                }
-                .pickerStyleForChoices()
-                .padding(.horizontal, 16)
-                .accessibilityIdentifier("lock-delay")
-            }
-            Hint("Solange die Sperre an ist, zeigt das Widget keine Fotos. Die Sicherung läuft weiter.").padding(16)
-            SectionTitle(text: "Gesperrte Alben")
-            if locks.entries.isEmpty {
-                Hint("Öffne ein Album und wähle unter „Mehr“ den Punkt „Album sperren“.").padding(.horizontal, 16)
-            } else {
-                ForEach(locks.entries.sorted { $0.value.title.localizedStandardCompare($1.value.title) == .orderedAscending }, id: \.key) { id, entry in
-                    row(id, entry)
-                    Line()
+            RowGroup(title: "Gesperrte Alben", note: "Die Sperre schützt vor Blicken auf dieses Gerät. Vor dem Betreiber des Servers schützt deine Fotos die Verschlüsselung, mit oder ohne Sperre. Was in der Mediathek dieses Geräts liegt, bleibt in Apples Fotos-App sichtbar.") {
+                if locks.entries.isEmpty {
+                    Hint("Öffne ein Album und wähle unter „Mehr“ den Punkt „Album sperren“.").frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                } else {
+                    ForEach(locks.entries.sorted { $0.value.title.localizedStandardCompare($1.value.title) == .orderedAscending }, id: \.key) { id, entry in row(id, entry) }
                 }
             }
-            Hint("Die Sperre schützt vor Blicken auf dieses Gerät. Vor dem Betreiber des Servers schützt deine Fotos die Verschlüsselung, mit oder ohne Sperre. Was in der Mediathek dieses Geräts liegt, bleibt in Apples Fotos-App sichtbar.").padding(16)
         }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
     }
 
     private func row(_ id: String, _ entry: LockFile.Entry) -> some View {

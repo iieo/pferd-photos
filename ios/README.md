@@ -34,18 +34,19 @@ In dieser Datei beginnt mit zwei Schrägstrichen ein Kommentar. Adressen deshalb
 ## Aufbau
 
 - `App/Library`: Mediathek und Sicherung als eine Liste (`PhotoList`, `PhotoItem`), Teilen ohne Ort (`ShareExport`), eigener Export mit Ort (`LibraryExport`).
-- `App/Backup`: `Account` hält die Anmeldung und den letzten Stand vom Server. `BackupPlan` vergleicht, `BackupEngine` sichert, `BackgroundUploads` macht im Hintergrund weiter, `ContinuedBackup` nach einem Tipp auch mit voller Geschwindigkeit, `SavePhotosIntent` ist die Aktion für Kurzbefehle. Was das System zulässt, steht in `docs/hintergrund-upload.md`. `BackupLedger` merkt sich, was von diesem Gerät schon verglichen ist. `FreeSpace` löscht nur, was der Server unmittelbar davor bestätigt hat.
+- `App/Backup`: `Account` hält die Anmeldung und den letzten Stand vom Server. `BackupPlan` vergleicht, `BackupEngine` sichert, `BackgroundUploads` macht im Hintergrund weiter, `ContinuedBackup` nach einem Tipp auch mit voller Geschwindigkeit, `SavePhotosIntent` ist die Aktion für Kurzbefehle. Was das System zulässt, steht in `docs/hintergrund-upload.md`. `BackupLedger` merkt sich, was von diesem Gerät schon verglichen ist. `FreeSpace` löscht nur, was der Server unmittelbar davor bestätigt hat. `BackupSettings` hält fest, was gesichert wird: alle Fotos oder nur ausgewählte Alben. Ist kein Album gewählt, wird nichts gesichert, und der Status sagt das. Wird ein Album abgewählt, nimmt `BackupEngine` seine wartenden Fotos aus der Warteschlange. Gesichertes bleibt, ebenso alles, was jemand von Hand sichert (`isKept`), und die neue Fassung eines schon gesicherten Fotos.
 - `App/Sharing`, `App/Screens/Sharing`: Personen, Links, Eingang für Gäste, Kommentare, Fernseher und Vertrauensperson. `AccountSharing` ruft nur den Client auf, der die Schlüssel prüft. `PeopleNames` legt eigene Namen für Personen in die verschlüsselten Einstellungen (`person-name:` und die Konto-ID). `AutoSharing` nimmt neue Fotos aus gewählten Ordnern oder Zeiträumen in ein Album auf, die Regel gilt nur auf diesem Gerät.
-- `App/Edit`: Bearbeiten und Text im Bild. `EditRecipe` ist alles, was eingestellt wurde, und liegt als Bearbeitungsdaten am Foto. `EditRender` rechnet immer vom Original aus, für die Vorschau (`EditSmall`) wie für die fertige Datei. `EditSave` legt die neue Fassung neben das Original, in der Mediathek oder als Stapel in der Sicherung. Dort stehen die Einstellungen samt Verweis auf das Original im privaten Teil der Metadaten (`savedEdit`), höchstens 16 KiB. Passt eine große Zeichnung nicht hinein, sagt die App das vor dem Sichern. `EditSwaps` tauscht nach einer Bearbeitung die Datei in allen Alben aus, damit auch Links und Fernseher nur die neue Fassung bekommen. Nicht angeboten werden RAW, Zeitlupe, Kinomodus, räumliche Aufnahmen und GIF.
+- `App/Edit`: Bearbeiten und Text im Bild. `EditDraw` ist die Zeichenfläche mit Zoom und Pipette, `EditPen` kennt Farben, Stifte und Formen. Formen werden als gewöhnliche Striche gespeichert. `EditRecipe` ist alles, was eingestellt wurde, und liegt als Bearbeitungsdaten am Foto. `EditRender` rechnet immer vom Original aus, für die Vorschau (`EditSmall`) wie für die fertige Datei. `EditSave` legt die neue Fassung neben das Original, in der Mediathek oder als Stapel in der Sicherung. Dort stehen die Einstellungen samt Verweis auf das Original im privaten Teil der Metadaten (`savedEdit`), höchstens 16 KiB. Passt eine große Zeichnung nicht hinein, sagt die App das vor dem Sichern. `EditSwaps` tauscht nach einer Bearbeitung die Datei in allen Alben aus, damit auch Links und Fernseher nur die neue Fassung bekommen. Nicht angeboten werden RAW, Zeitlupe, Kinomodus, räumliche Aufnahmen und GIF.
 - `App/Search`: Suche nach Motiv, Text und Ort sowie ähnliche Bilder, alles auf dem Gerät mit Vision. `SearchReader` liest aus einer Eingabe Zeit, Art, Menschen und Orte heraus, deutsch und englisch unabhängig von der Gerätesprache, `SearchLookup` sucht damit. `Tests/SearchSamples.swift` listet Anfragen mit ihrer Deutung. `PhotoIndex` sieht die Fotos schonend durch, `NoteFile` legt die Ergebnisse verschlüsselt ab. Motive erkennt Vision nur auf einem echten iPhone, nicht im Simulator.
 - `App/Import`: Google Takeout, Export von Ente Photos und Ordner. `ZipFile` traut keiner Angabe im Archiv, `ImportScan` ordnet die JSON-Dateien zu, `ImportRun` übernimmt eins nach dem anderen und merkt sich jedes Ergebnis.
 - `App/Cleanup`: „Aufräumen“ mit großen Videos, unscharfen Bildern und alten Bildschirmfotos. `FileSize` nennt nur Größen, die feststehen, `Sharpness` misst Unschärfe im Durchgang von `PhotoIndex` mit. Favoriten und gesperrte Fotos sind nie dabei.
+- `App/Details`: Was über ein Foto bekannt ist und das Ausschneiden eines Motivs mit Vision. Dafür wird nie ein Original geladen, und ein Ausschnitt trägt keine Angaben des Fotos.
 - `App/Faces`: Gesichter finden, vergleichen und benennen, siehe „Gesichter“.
 - `App/Trips`: `TripFinder` erkennt aus Ort und Zeit eine Reise, die gerade zu Ende ging. Gemerkt werden nur die Tage beantworteter Vorschläge, keine Orte.
 - `App/Notices`: Mitteilungen, die dieses Gerät nach einem Abgleich selbst erzeugt. Es gibt keinen Push-Dienst, sie kommen also erst, wenn iOS die App nachsehen lässt. `NoticeText` hält Namen heraus, solange sie niemand einschaltet.
 - `ShareExtension`: „Sichern“ im Teilen-Menü anderer Apps. Sie kennt weder Konto noch Schlüssel und legt nur Dateien in die App Group (`Shared/ShareBox`). `App/Import/ShareIntake` prüft ihren Inhalt, übernimmt sie beim nächsten Öffnen und löscht sie dort.
 - `Widget`, `Shared`: Das Widget liest nur verkleinerte Bilder aus der App Group, die `MemoryPictures` für zwei Wochen ablegt. Ist es ausgeschaltet oder nicht auf dem Home-Bildschirm, liegt dort kein Bild.
-- `App/Screens/Backup`: Einrichten, Konto, Recovery Key ansehen und ersetzen, Hinweise zur Kontosicherheit, Status und Speicherplatz.
+- `App/Screens/Backup`: Einrichten, Auswahl der Alben (`BackupScope`), Konto, Recovery Key ansehen und ersetzen, Hinweise zur Kontosicherheit, Status und Speicherplatz.
 
 Die App legt Schlüssel und Token nur im Schlüsselbund ab, ohne Backup und nur für dieses Gerät. Eine Ausnahme gibt es: Laufen Uploads im Hintergrund weiter, bekommt iOS für jeden Teil einen Auftrag, in dem das Sitzungstoken als Header steht, und speichert ihn selbst, bis er fertig ist oder die App ihn beim nächsten Öffnen zurückholt. Schlüssel sind nie darin, die Teile sind vorher verschlüsselt. Als gesichert gilt ein Foto erst, wenn `localFiles()` für alle seine Teile `saved` meldet. Eine Datei ohne lesbares Vorschaubild wird trotzdem gesichert, mit einer grauen Fläche als Vorschau.
 
@@ -71,7 +72,19 @@ Gemessen an den 3600 Fotos von [Crossmodal-3600](https://google.github.io/crossm
 
 Bei derselben kurzen Anfrage in beiden Sprachen stimmen von den ersten zehn Fotos im Mittel sieben überein. Unverkleinert läge Deutsch beim ersten Treffer 1,4 Punkte höher. Bilder und Beschreibungen sind sauberer als eine echte Mediathek, und der Ersteller des Modells kannte diese Sammlung.
 
-`Meaning.least` und `Meaning.share` entscheiden, wann gar nichts erscheint. Gewählt an der einen Hälfte der Bilder und Anfragen, geprüft an der anderen: Dort blieben von den Anfragen, zu denen es Fotos gibt, 18 Prozent (Deutsch) und 0 Prozent (Englisch) leer. Von Anfragen, die in keiner Beschreibung vorkommen, blieben 78 und 52 Prozent leer, die übrigen zeigten im Mittel sechs bis zehn Fotos. Ganz sicher ist diese Grenze also nicht.
+`Meaning.least` und `Meaning.share` entscheiden, wann ein Foto als passend gilt. Passt keines, zeigt die Suche die 24 ähnlichsten, denn sie soll immer die besten Bilder liefern. Nur wenn der Name eines Albums oder einer Person passt, bleiben sie weg. Gewählt an der einen Hälfte der Bilder und Anfragen, geprüft an der anderen: Dort lagen von den Anfragen, zu denen es Fotos gibt, 18 Prozent (Deutsch) und 0 Prozent (Englisch) unter der Grenze. Von Anfragen, die in keiner Beschreibung vorkommen, lagen 78 und 52 Prozent darunter, die übrigen zeigten im Mittel sechs bis zehn Fotos. Ganz sicher ist diese Grenze also nicht.
+
+## Medienarten und Wichtiges
+
+Ohne Eingabe zeigt die Suche zwei Listen, jeweils nur mit Zeilen, zu denen es Fotos gibt. Archiviertes und Gesperrtes zählt nicht mit.
+
+**Medienarten** kommen aus `mediaType`, `mediaSubtypes` und den Alben, die iOS selbst führt (`SearchQuery.Kind`). HDR fehlt, denn iOS markiert damit nur alte Aufnahmen und führt kein Album dafür. Von Fotos, die nur in der Sicherung liegen, sind Videos, Live Photos, Serien und Panoramen erkennbar, GIF und RAW an der Endung des Dateinamens. Bei Selfies, Porträts, Langzeitbelichtungen, Zeitraffer, Zeitlupe, Kinomodus, räumlichen Aufnahmen, Bildschirmfotos und Bildschirmaufnahmen weiß die Sicherung davon nichts, sie zählen nur auf dem Gerät.
+
+Auf Android heißt „Live Photos“ später „Bewegungsfotos“. Statt Kinomodus und Langzeitbelichtung gibt es Nachtaufnahmen und 360-Grad-Fotos, sofern der Hersteller sie in der Datei kennzeichnet. Selfies und Bildschirmfotos erkennt Android an Kamera und Ordner.
+
+**Wichtiges** (`SearchTopic`): Dokumente, Belege, Ausweise und Karten, Tickets und Buchungen, Notizen und Tafeln, QR-Codes, Visitenkarten, WLAN-Zugänge, Medikamente. `TopicRules` zählt Hinweise aus Motiven, aus Wörtern und Mustern im Text und aus der Bedeutung. Ein einzelner Hinweis reicht nie, nur ein sicherer. Gespeichert wird davon nur auf diesem Gerät, ob ein QR-Code zu sehen ist (nie sein Inhalt) und wie viele Fotos jede Zeile zuletzt hatte. `TopicSorter` merkt sich das Ergebnis im Speicher und sieht nur neue Fotos an. Ohne das Bedeutungsmodell bleiben Motive und Text, dann fehlt mehr. Visitenkarten gibt es nur mit Modell.
+
+Eingestellt an 968 Bildern (Flickr, TextVQA, COCO, CORD, RVL-CDIP und eigene Beispiele) mit den Modellen von macOS: Alle 30 Kassenbons aus CORD landen unter Belege. Von 319 Landschaften, Tieren, Menschen und Alltagsbildern ohne Dokumente (rund 90 davon doppelt) landet keines irgendwo. Von 386 Alltagsbildern mit Schrift sind es 15, davon sind etwa vier falsch. Geprüft wurde an denselben Bildern, für echte Mediatheken ist das nur ein Anhalt. Für Visitenkarten, WLAN-Zugänge und Medikamente gab es kaum Beispiele, sie sind am wenigsten geprüft.
 
 ## Gesichter
 
@@ -93,13 +106,42 @@ Die Grenzen in `FaceSorter.Limits` und `FaceTable` gelten nur für dieses Modell
 - `Motifs.tsv`: Selbst geschriebene deutsche Wörter zu den Motiven von Vision.
 - Die Karte kommt von Apple. Die App sagt das vor dem ersten Öffnen und unter „Über die App“.
 
+## Testdaten
+
+`scripts/seed-ios.py` füllt einen laufenden Simulator in etwa zwei Minuten mit rund 150 Aufnahmen. Es braucht [uv](https://docs.astral.sh/uv/), lädt einmal gut 30 MB und legt sie unter `~/Library/Caches/pferd-photos-seed` ab. Es fügt nur hinzu und löscht nie etwas. Laufen mehrere Simulatoren, verlangt es `--device <id>`. Ein echtes iPhone kann es nicht erreichen.
+
+```
+scripts/seed-ios.py
+scripts/seed-ios.py --only documents,people
+```
+
+| Teil | Inhalt |
+| --- | --- |
+| `places` | Landschaften, Städte und Tiere mit Ort, Zeit und Kamera. Darunter Fotos vom heutigen Tag in früheren Jahren, Juni 2026 und eine Reise vor zwei Wochen |
+| `media` | Video, Zeitlupe, Bildschirmaufnahme, Live Photo, Serie, Porträt, HDR, Panorama, GIF, Bildschirmfoto, ein sehr großes und ein unscharfes Bild, eine exakte Kopie |
+| `documents` | Gezeichnete Belege, Rechnungen, Brief, Vertrag, Ausweise, Tickets, Visitenkarte, QR-Codes, Notiz, WLAN, Medikationsplan und Rezept, deutsch und englisch. Alles ist erfunden und als Muster beschriftet |
+| `people` | 13 Menschen aus vier Crews der NASA, die über gemeinsame Mitglieder zusammenhängen |
+
+Was schon da ist, kommt kein zweites Mal dazu, außer mit `--again`. Zeitraffer und Selfies fehlen, weil iOS sie beim Hinzufügen nicht als solche erkennt.
+
+**Wer mit wem:** Die Karte braucht das Modell für Gesichter, eine Sicherung und Namen. Mit `--name-people` erledigt das ein UI-Test in einem Zug. Er legt am Server auf diesem Rechner ein Konto an, sichert, schaltet Gesichter ein und benennt alle 13. Hat die App schon ein Konto, bleibt es, und die beiden Angaben zum Server können weg.
+
+```
+ios/scripts/face-model.sh
+scripts/seed-ios.py --name-people --server http://localhost:8080 --server-log /pfad/zum/server.log
+```
+
+Den Server dafür starten wie unter „Gegen einen echten Server“. Bricht das Benennen ab, macht derselbe Befehl dort weiter.
+
+Die Fotos der Menschen sind in den USA gemeinfrei, zeigen aber echte Personen. Sie sind nur zum Testen da und gehören nicht ins Repository, nicht in Bildschirmfotos für andere und nicht in Werbung. Adressen und Prüfsummen stehen in `scripts/seed-ios.json`.
+
 ## Tests
 
 - `Tests/`: Gruppieren nach Tagen, Zoomstufen, Suche, Entfernen des Aufnahmeorts aus Fotos und Videos, Import samt kaputten und bösartigen ZIP-Dateien. `ImportLibraryTests` legt bei jedem Lauf vier Aufnahmen und ein Album in der Mediathek an.
 - `UITests/`: Ein Durchlauf durch die App mit Bildschirmfotos. Der Simulator braucht vorher Fotos, darunter welche vom Juni 2026, und den Zugriff darauf:
 
 ```
-xcrun simctl addmedia booted *.jpg
+scripts/seed-ios.py
 xcrun simctl privacy booted grant photos app.pferdphotos.ios
 ```
 

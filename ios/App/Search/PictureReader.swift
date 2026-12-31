@@ -13,6 +13,8 @@ actor PictureReader {
         var newer: Pair?
         var text: String?
         var blur: Float?
+        /// Comes with the text, whose picture is larger.
+        var hasCode: Bool?
         /// One for a photo, some for a video.
         var meanings: [[Float]] = []
     }
@@ -30,10 +32,12 @@ actor PictureReader {
         var result = Result(id: job.item.id, blur: look.blur)
         if job.isWithoutMeaning, let image = await Self.picture(of: job.item, pixels: Self.pixels) { result.meanings = await meanings(of: job.item, image) }
         if job.isNew {
-            var note = PhotoNote(id: job.item.id, version: job.version, motifs: look.motifs, hash: look.hash, score: look.score, blur: look.blur)
+            var note = PhotoNote(id: job.item.id, version: job.version, motifs: look.motifs, hash: look.hash, score: look.score, blur: look.blur, hasCode: look.hasCode)
             await describe(job.item, &note)
             let isScreenshot = job.item.asset?.mediaSubtypes.contains(.photoScreenshot) == true
-            if isScreenshot || !PhotoAnalyzer.motifsWithText.isDisjoint(with: look.motifs) { note.text = await text(in: job.item) }
+            if isScreenshot || look.hasCode || !PhotoAnalyzer.motifsWithText.isDisjoint(with: look.motifs), let read = await text(in: job.item) {
+                (note.text, note.hasCode) = (read.text, look.hasCode || read.hasCode)
+            }
             result.note = note
         }
         if let older = job.older { result.older = await compare(look, older) }
@@ -63,8 +67,8 @@ actor PictureReader {
     func rest() { (meaning, recent) = (nil, []) }
 
     func readText(_ item: PhotoItem) async -> Result? {
-        guard let text = await text(in: item) else { return nil }
-        return Result(id: item.id, text: text)
+        guard let read = await text(in: item) else { return nil }
+        return Result(id: item.id, text: read.text, hasCode: read.hasCode)
     }
 
     private func compare(_ look: PhotoAnalyzer.Look, _ item: PhotoItem) async -> Pair? {
@@ -80,11 +84,11 @@ actor PictureReader {
         return look
     }
 
-    private func text(in item: PhotoItem) async -> String? {
+    private func text(in item: PhotoItem) async -> (text: String, hasCode: Bool)? {
         // Text in a video changes, one picture of it says little.
-        if item.isVideo { return "" }
+        if item.isVideo { return ("", false) }
         guard let image = await Self.picture(of: item, pixels: Self.pixelsForText) else { return nil }
-        return autoreleasepool { try? PhotoAnalyzer.text(in: image) }
+        return autoreleasepool { (try? PhotoAnalyzer.text(in: image)).map { ($0, PhotoAnalyzer.hasCode(in: image)) } }
     }
 
     private func describe(_ item: PhotoItem, _ note: inout PhotoNote) async {

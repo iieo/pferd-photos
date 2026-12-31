@@ -36,6 +36,5 @@ struct SearchReaderTests {
             let names = Places.shared.names(in: [place: 3], isGerman: isGerman)
             for word in ["munchen", "munich", "bayern", "bavaria", "deutschland", "germany"] { #expect(names.contains { $0.names.contains(word) && $0.ids == [place] }, "\(word)") }
         }
-        #expect(Places.shared.towns(in: [place: 3], isGerman: false) == ["Munich"])
     }
 }

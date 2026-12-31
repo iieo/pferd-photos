@@ -23,9 +23,13 @@ final class LayoutTests: XCTestCase {
 
     /// Holds a photo in the middle of the screen until it is selected.
     @MainActor static func holdStays(_ app: XCUIApplication, _ grid: XCUIElement, _ place: String) throws {
-        let labels = grid.cells.allElementsBoundByIndex.filter(\.isHittable).map(\.label)
-        let label = try XCTUnwrap(labels.enumerated().first { entry in entry.offset >= labels.count / 3 && labels.count { $0 == entry.element } == 1 }?.element ?? labels.first)
-        let cell = grid.cells.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        // Several photos can share a time and with it their label, so it takes the number too.
+        let middle = app.frame.insetBy(dx: 0, dy: app.frame.height * 0.3)
+        let target = try XCTUnwrap(grid.cells.allElementsBoundByIndex.first { middle.contains($0.frame) } ?? grid.cells.allElementsBoundByIndex.first(where: \.isHittable))
+        let label = target.label, spot = target.frame
+        let twins = grid.cells.matching(NSPredicate(format: "label == %@", label))
+        let number = twins.allElementsBoundByIndex.firstIndex { $0.frame == spot } ?? 0
+        let cell = twins.element(boundBy: number)
         let before = cell.frame
         cell.press(forDuration: 0.8)
         XCTAssert(app.staticTexts["1 ausgewählt"].firstMatch.waitForExistence(timeout: 5))

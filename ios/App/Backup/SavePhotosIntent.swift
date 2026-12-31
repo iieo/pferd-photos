@@ -25,6 +25,7 @@ struct SavePhotosIntent: AppIntent, ProgressReportingIntent {
         }
         BackgroundWork.schedule()
         let left = Account.shared.engine.unsaved.count
+        if left == 0, Account.shared.engine.hasNothingToSave { return .result(value: String(localized: "Es ist nichts zum Sichern ausgewählt.")) }
         return .result(value: left == 0 ? String(localized: "Alles gesichert") : String(localized: "Neu gesichert: \(saved). Es fehlen noch: \(left)."))
     }
 }

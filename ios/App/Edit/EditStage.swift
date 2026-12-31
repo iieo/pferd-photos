@@ -1,11 +1,11 @@
 import AVFoundation
-import PencilKit
 import SwiftUI
 
 /// The picture with what belongs to the current tool on top of it.
 struct EditStage: View {
     let model: EditModel
     @State private var isHolding = false
+    @State private var zoom = DrawZoom()
 
     var body: some View {
         GeometryReader { space in
@@ -20,20 +20,26 @@ struct EditStage: View {
                     .accessibilityAction(named: model.showsBefore ? "Bearbeitung zeigen" : "Vorher zeigen") { model.showsBefore.toggle() }
                     .accessibilityIdentifier("edit-picture")
                     .gesture(hold, isEnabled: [.look, .live, .trim].contains(model.tool))
+                    // Pulled up it reaches below the buttons around it and would take their taps.
+                    .allowsHitTesting(!isDrawing)
+                    .scaleEffect(isDrawing ? zoom.scale : 1, anchor: .topLeading)
+                    .offset(isDrawing ? zoom.offset : .zero)
                 switch model.tool {
                 case .crop: CropFrame(model: model, area: area)
                 case .cover: CoverLayer(model: model, area: area)
-                case .draw: DrawLayer(model: model, area: area)
                 default: EmptyView()
                 }
             }
             .frame(width: area.width, height: area.height)
             .position(x: space.size.width / 2, y: space.size.height / 2)
+            .overlay { if isDrawing { DrawLayer(model: model, zoom: zoom, space: space.size, area: area) } }
             .overlay(alignment: .top) {
                 if model.showsBefore { Text("Vorher").font(.brand(14, .semibold)).foregroundStyle(.black).padding(.horizontal, 14).padding(.vertical, 6).background(.white, in: .capsule).padding(.top, 8).accessibilityHidden(true) }
             }
         }
     }
+
+    private var isDrawing: Bool { model.tool == .draw && !model.showsBefore }
 
     @ViewBuilder
     private var picture: some View {
@@ -266,219 +272,5 @@ private struct CoverActions: ViewModifier {
             .accessibilityAction(named: "Größer") { nudge(0, 0, 0.02) }
             .accessibilityAction(named: "Kleiner") { nudge(0, 0, -0.02) }
             .accessibilityIdentifier("cover-\(index)")
-    }
-}
-
-// MARK: Lines and words
-
-private struct DrawLayer: View {
-    let model: EditModel
-    let area: CGSize
-    @State private var start: CGPoint?
-
-    /// From the units of the markup to points on the screen.
-    private var scale: CGFloat { area.width / max(1, model.shownPart.width * markup.width) }
-    private var markup: CGSize { EditMarkup.area(model.recipe.frame, of: model.size) }
-    private var corner: CGPoint { CGPoint(x: model.shownPart.minX * markup.width, y: model.shownPart.minY * markup.height) }
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Canvas(model: model, scale: scale, corner: corner)
-                .allowsHitTesting(model.pen.kind != .words)
-                .accessibilityLabel("Zeichenfläche")
-            if model.pen.kind == .words {
-                Color.clear.contentShape(.rect).onTapGesture { model.selection = nil }.accessibilityHidden(true)
-                ForEach(model.recipe.markup.texts) { frame($0) }
-            }
-        }
-        .frame(width: area.width, height: area.height)
-    }
-
-    private func frame(_ words: EditMarkup.Words) -> some View {
-        let isSelected = model.selection == words.id
-        let size = CGSize(width: max(44, words.bounds.width * scale + 8), height: max(44, words.bounds.height * scale + 8))
-        let place = CGPoint(x: (words.center.x - corner.x) * scale, y: (words.center.y - corner.y) * scale)
-        let line = StrokeStyle(lineWidth: isSelected ? 2 : 1, dash: isSelected ? [] : [4, 4])
-        return RoundedRectangle(cornerRadius: 4)
-            .strokeBorder(Color.white.opacity(isSelected ? 1 : 0.5), style: line)
-            .contentShape(.rect)
-            .frame(width: size.width, height: size.height)
-            .rotationEffect(.degrees(words.angle))
-            .position(place)
-            .onTapGesture { model.selection = words.id }
-            .gesture(drag(words))
-            .modifier(WordActions(text: words.text, isSelected: isSelected, select: { model.selection = words.id }, nudge: { put(words, CGPoint(x: words.center.x + $0, y: words.center.y + $1), isFinal: true) }))
-    }
-
-    private func drag(_ words: EditMarkup.Words) -> some Gesture {
-        DragGesture(minimumDistance: 2, coordinateSpace: .global)
-            .onChanged { move(words, $0.translation, isFinal: false) }
-            .onEnded { move(words, $0.translation, isFinal: true); start = nil }
-    }
-
-    private func move(_ words: EditMarkup.Words, _ way: CGSize, isFinal: Bool) {
-        model.selection = words.id
-        let from = start ?? words.center
-        start = from
-        put(words, CGPoint(x: from.x + way.width / scale, y: from.y + way.height / scale), isFinal: isFinal)
-    }
-
-    private func put(_ words: EditMarkup.Words, _ center: CGPoint, isFinal: Bool) {
-        let area = CGRect(origin: corner, size: CGSize(width: model.shownPart.width * markup.width, height: model.shownPart.height * markup.height))
-        let center = CGPoint(x: min(area.maxX, max(area.minX, center.x)), y: min(area.maxY, max(area.minY, center.y)))
-        model.change(isFinal: isFinal) { recipe in if let index = recipe.markup.texts.firstIndex(where: { $0.id == words.id }) { recipe.markup.texts[index].center = center } }
-    }
-}
-
-private struct WordActions: ViewModifier {
-    let text: String
-    let isSelected: Bool
-    let select: () -> Void
-    let nudge: (_ x: CGFloat, _ y: CGFloat) -> Void
-
-    func body(content: Content) -> some View {
-        content
-            .accessibilityElement()
-            .accessibilityLabel(text)
-            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { select() }
-            .accessibilityAction(named: "Nach links") { nudge(-40, 0) }
-            .accessibilityAction(named: "Nach rechts") { nudge(40, 0) }
-            .accessibilityAction(named: "Nach oben") { nudge(0, -40) }
-            .accessibilityAction(named: "Nach unten") { nudge(0, 40) }
-    }
-}
-
-private struct Canvas: UIViewRepresentable {
-    let model: EditModel
-    let scale: CGFloat
-    let corner: CGPoint
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    func makeUIView(context: Context) -> PKCanvasView {
-        let canvas = PKCanvasView()
-        canvas.backgroundColor = .clear
-        canvas.isOpaque = false
-        canvas.drawingPolicy = .anyInput
-        canvas.isScrollEnabled = false
-        // In the dark appearance PencilKit would turn black into white.
-        canvas.overrideUserInterfaceStyle = .light
-        canvas.delegate = context.coordinator
-        return canvas
-    }
-
-    func updateUIView(_ canvas: PKCanvasView, context: Context) {
-        let coordinator = context.coordinator
-        (coordinator.model, coordinator.scale, coordinator.corner) = (model, scale, corner)
-        let stored = model.recipe.markup.drawing
-        if coordinator.shown != stored || coordinator.shownScale != scale || coordinator.shownCorner != corner {
-            (coordinator.shown, coordinator.shownScale, coordinator.shownCorner) = (stored, scale, corner)
-            coordinator.isLoading = true
-            canvas.drawing = (stored.flatMap { try? PKDrawing(data: $0) } ?? PKDrawing()).transformed(using: CGAffineTransform(translationX: -corner.x, y: -corner.y).concatenating(CGAffineTransform(scaleX: scale, y: scale)))
-            coordinator.isLoading = false
-        }
-        let pen = model.pen
-        let color = pen.isLight ? UIColor.white : .black
-        canvas.tool = switch pen.kind {
-        case .eraser: PKEraserTool(.vector)
-        case .marker: PKInkingTool(.marker, color: color.withAlphaComponent(0.5), width: pen.width * 3 * scale)
-        default: PKInkingTool(.pen, color: color, width: pen.width * scale)
-        }
-    }
-
-    final class Coordinator: NSObject, PKCanvasViewDelegate {
-        var model: EditModel?
-        var scale: CGFloat = 1
-        var corner = CGPoint.zero
-        var shown: Data?
-        var shownScale: CGFloat = 0
-        var shownCorner = CGPoint.zero
-        var isLoading = false
-
-        func canvasViewDrawingDidChange(_ canvas: PKCanvasView) {
-            guard !isLoading, let model, scale > 0 else { return }
-            let lines = canvas.drawing.transformed(using: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale).concatenating(CGAffineTransform(translationX: corner.x, y: corner.y)))
-            let data = lines.strokes.isEmpty ? nil : lines.dataRepresentation()
-            guard data != model.recipe.markup.drawing else { return }
-            shown = data
-            model.change { $0.markup.drawing = data }
-        }
-    }
-}
-
-struct DrawControls: View {
-    @Bindable var model: EditModel
-    @State private var isWriting = false
-    @State private var text = ""
-    @State private var written: UUID?
-
-    private var selected: EditMarkup.Words? { model.recipe.markup.texts.first { $0.id == model.selection } }
-
-    var body: some View {
-        VStack(spacing: 8) {
-            if let selected {
-                EditSlider(title: "Größe", value: selected.size, range: 20...200, home: 60, step: 1, text: { Int($0.rounded()).formatted() }, id: "edit-slider") { value, isFinal in change(isFinal) { $0.size = value } }.id("size")
-            } else if model.pen.kind == .pen || model.pen.kind == .marker {
-                EditSlider(title: "Strichstärke", value: model.pen.width, range: 2...40, home: 8, step: 1, text: { Int($0.rounded()).formatted() }, id: "edit-slider") { value, _ in model.pen.width = value }.id("width")
-            } else {
-                // Only its room, or the picture would grow under the finger.
-                EditSlider(title: "Strichstärke", value: model.pen.width, range: 2...40, home: 8, step: 1, text: { _ in " " }, id: "edit-slider") { _, _ in }.hidden()
-            }
-            EditRow {
-                EditChoice(title: "Stift", icon: "pencil.tip", isOn: model.pen.kind == .pen, id: "edit-pen") { choose(.pen) }
-                EditChoice(title: "Marker", icon: "highlighter", isOn: model.pen.kind == .marker, id: "edit-marker") { choose(.marker) }
-                EditChoice(title: "Radierer", icon: "eraser", isOn: model.pen.kind == .eraser, id: "edit-eraser") { choose(.eraser) }
-                EditChoice(title: "Text", icon: "textformat", isOn: model.pen.kind == .words, id: "edit-text") {
-                    choose(.words)
-                    write(nil)
-                }
-                // Keeps its place for the eraser as well, the others would move otherwise.
-                let isLight = selected?.isLight ?? model.pen.isLight, hasInk = model.pen.kind != .eraser
-                EditChoice(title: isLight ? "Weiß" : "Schwarz", icon: isLight ? "circle.fill" : "circle", id: "edit-ink") {
-                    model.pen.isLight = !isLight
-                    if selected != nil { change(true) { $0.isLight = !isLight } }
-                }
-                .opacity(hasInk ? 1 : 0)
-                .disabled(!hasInk)
-                .accessibilityHidden(!hasInk)
-                if let selected {
-                    EditChoice(title: "Hintergrund", icon: "a.square.fill", isOn: selected.hasPlate, id: "edit-plate") { change(true) { $0.hasPlate.toggle() } }
-                    EditChoice(title: "Ändern", icon: "character.cursor.ibeam", id: "edit-rewrite") { write(selected) }
-                    EditChoice(title: "Entfernen", icon: "trash", id: "edit-remove-text") {
-                        model.change { recipe in recipe.markup.texts.removeAll { $0.id == selected.id } }
-                        model.selection = nil
-                    }
-                }
-            }
-        }
-        .alert(written == nil ? "Text hinzufügen" : "Text ändern", isPresented: $isWriting) {
-            TextField("Text", text: $text).accessibilityIdentifier("edit-words")
-            Button("Fertig", action: finish)
-            Button("Abbrechen", role: .cancel) {}
-        }
-    }
-
-    private func choose(_ kind: EditModel.Pen.Kind) {
-        model.pen.kind = kind
-        if kind != .words { model.selection = nil }
-    }
-
-    private func write(_ words: EditMarkup.Words?) {
-        (written, text, isWriting) = (words?.id, words?.text ?? "", true)
-    }
-
-    private func finish() {
-        let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-        guard !clean.isEmpty else { return }
-        if written != nil { return change(true) { $0.text = clean } }
-        let area = EditMarkup.area(model.recipe.frame, of: model.size), part = model.shownPart
-        let words = EditMarkup.Words(text: clean, center: CGPoint(x: part.midX * area.width, y: part.midY * area.height), size: 60 * max(part.width, part.height), isLight: model.pen.isLight)
-        model.change { $0.markup.texts.append(words) }
-        model.selection = words.id
-    }
-
-    private func change(_ isFinal: Bool, _ edit: (inout EditMarkup.Words) -> Void) {
-        model.change(isFinal: isFinal) { recipe in if let index = recipe.markup.texts.firstIndex(where: { $0.id == model.selection }) { edit(&recipe.markup.texts[index]) } }
     }
 }

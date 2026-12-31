@@ -1,9 +1,10 @@
 import PhotoClient
+import Photos
 import SwiftUI
 
 /// What is true about the backup right now, in one sentence, and what helps.
 struct BackupReport {
-    enum Help { case openAgain, tryAgain, runNow, signIn, checkWords, turnOn, freeStorage, goOn }
+    enum Help { case chooseMore, openAgain, tryAgain, runNow, signIn, checkWords, turnOn, freeStorage, goOn }
 
     let icon: String
     let title: String
@@ -26,6 +27,7 @@ struct BackupReport {
             return .init(icon: "key", title: String(localized: "Recovery Key fehlt noch"), detail: String(localized: "Schreib die 24 Wörter auf, dann startet die Sicherung."), help: .checkWords, needsAction: true)
         }
         let progress = engine.total > 0 ? Double(engine.saved) / Double(engine.total) : nil
+        if engine.settings.isOn, engine.hasNothingToSave { return nothingChosen(engine.settings) }
         switch engine.status {
         case .off:
             return .init(icon: "pause.circle", title: String(localized: "Sicherung ist aus"), detail: String(localized: "Neue Fotos bleiben nur auf diesem Gerät."), help: .turnOn, needsAction: true)
@@ -45,7 +47,7 @@ struct BackupReport {
             case .lowData: String(localized: "Der Datensparmodus ist an.")
             case .lowPower: String(localized: "Stromsparmodus ist an.")
             }
-            return .init(icon: "pause.circle", title: left == 0 && engine.total > 0 ? String(localized: "Alles gesichert") : String(localized: "Pause, \(left) Fotos fehlen noch"), detail: reason, progress: left == 0 ? nil : progress, help: pause == .lowPower && left > 0 ? .runNow : nil)
+            return .init(icon: "pause.circle", title: left == 0 && engine.total > 0 ? complete(engine.settings) : String(localized: "Pause, \(left) Fotos fehlen noch"), detail: reason, progress: left == 0 ? nil : progress, help: pause == .lowPower && left > 0 ? .runNow : nil)
         case .blocked(let obstacle):
             let reason = switch obstacle {
             case .storageFull: String(localized: "Dein Speicher auf dem Server ist voll. Leere den Papierkorb oder frage den Betreiber nach mehr Platz.")
@@ -68,8 +70,28 @@ struct BackupReport {
             }
             let skipped = engine.leftOut.count
             let detail = skipped > 0 ? String(localized: "\(skipped) Fotos nur auf diesem Gerät") : when
-            return .init(icon: "checkmark.circle", title: engine.total == 0 ? String(localized: "Nichts zu sichern") : String(localized: "Alles gesichert"), detail: detail)
+            return .init(icon: "checkmark.circle", title: engine.total == 0 ? String(localized: "Nichts zu sichern") : complete(engine.settings), detail: detail)
         }
+    }
+}
+
+private extension BackupReport {
+    /// "Everything" would be wrong while albums are left out.
+    static func complete(_ settings: BackupSettings) -> String {
+        settings.albums == nil ? String(localized: "Alles gesichert") : String(localized: "Auswahl gesichert")
+    }
+
+    static func nothingChosen(_ settings: BackupSettings) -> BackupReport {
+        let reason = if settings.albums?.isEmpty == true {
+            String(localized: "Du hast noch kein Album ausgewählt.")
+        } else if settings.savesNothing {
+            String(localized: "Fotos, Videos und Bildschirmfotos sind ausgeschaltet.")
+        } else if PHPhotoLibrary.authorizationStatus(for: .readWrite) == .limited {
+            String(localized: "Alben sieht die App nur, wenn sie auf alle Fotos zugreifen darf.")
+        } else {
+            String(localized: "Die ausgewählten Alben gibt es auf diesem Gerät nicht mehr.")
+        }
+        return .init(icon: "exclamationmark.circle", title: String(localized: "Es wird nichts gesichert"), detail: reason, help: .chooseMore, needsAction: true)
     }
 }
 
@@ -123,6 +145,7 @@ struct BackupCard: View {
 
     private func button(_ help: BackupReport.Help, isShort: Bool) -> some View {
         let (title, action): (LocalizedStringKey, () -> Void) = switch help {
+        case .chooseMore: ("Auswahl ändern", { open(.scope) })
         case .openAgain: ("Erneut versuchen", account.start)
         case .tryAgain: (isShort ? "Erneut versuchen" : "Noch einmal versuchen", { engine.tryAgain(); account.syncSoon() })
         case .runNow: ("Trotzdem sichern", engine.runDespiteLowPower)
@@ -313,72 +336,6 @@ private struct RestoreAlbumButton: View {
     }
 }
 
-/// What is saved and how, used while setting up and later in the menu.
-struct BackupOptions: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(BackupEngine.self) private var engine
-    @Environment(PhotoLibrary.self) private var library
-
-    private var here: [Album] { library.albums.filter { !$0.isBackup } }
-
-    var body: some View {
-        @Bindable var engine = engine
-        VStack(alignment: .leading, spacing: 0) {
-            if !here.isEmpty {
-                Picker("Umfang", selection: Binding(get: { engine.settings.albums != nil }, set: { engine.settings.albums = $0 ? [] : nil })) {
-                    Text("Alle Fotos").tag(false)
-                    Text("Nur Alben").tag(true)
-                }
-                .pickerStyleForChoices()
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-            }
-            if let chosen = engine.settings.albums {
-                ForEach(here) { album in
-                    Button {
-                        if chosen.contains(album.id) { engine.settings.albums?.remove(album.id) } else { engine.settings.albums?.insert(album.id) }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Thumbnail(item: album.cover, pixels: 160).frame(width: 44, height: 44).clipShape(.rect(cornerRadius: 10))
-                            Text(album.title).font(.brand(16, .medium))
-                            Spacer(minLength: 0)
-                            Image(systemName: chosen.contains(album.id) ? "checkmark.circle.fill" : "circle").font(.system(size: 20)).accessibilityHidden(true)
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 5)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(chosen.contains(album.id) ? .isSelected : [])
-                }
-                if chosen.isEmpty { Text("Wähle mindestens ein Album.").font(.brand(15)).foregroundStyle(Theme.muted).padding(.horizontal, 16).padding(.vertical, 6) }
-                Line().padding(.top, 6)
-            }
-            toggle("photo", "Fotos", $engine.settings.photos)
-            Line()
-            toggle("video", "Videos", $engine.settings.videos)
-            Line()
-            toggle("camera.viewfinder", "Bildschirmfotos", $engine.settings.screenshots)
-            Line()
-            toggle("antenna.radiowaves.left.and.right", "Auch über Mobilfunk", $engine.settings.usesCellular)
-        }
-    }
-
-    private func toggle(_ icon: String, _ title: LocalizedStringKey, _ value: Binding<Bool>) -> some View {
-        Toggle(isOn: value) {
-            HStack(spacing: 14) {
-                if !typeSize.isAccessibilitySize { Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(width: 24).accessibilityHidden(true) }
-                Text(title).font(.brand(16, .medium))
-            }
-        }
-        .toggleStyle(InkToggleStyle())
-        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
-        .frame(minHeight: 50)
-    }
-}
-
 /// The switch of the system in the one color of the app, visible in light and dark.
 struct InkToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -387,22 +344,25 @@ struct InkToggleStyle: ToggleStyle {
 }
 
 struct BackupPage: View {
+    let open: (MenuView.Page) -> Void
     @Environment(BackupEngine.self) private var engine
 
     var body: some View {
         @Bindable var engine = engine
-        VStack(alignment: .leading, spacing: 0) {
-            Toggle(isOn: $engine.settings.isOn) { Text("Neue Fotos sichern").font(.brand(17, .semibold)) }
-                .toggleStyle(InkToggleStyle())
-                .padding(16)
-                .background(Theme.pale, in: .rect(cornerRadius: 16))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .accessibilityIdentifier("backup-on")
-            BackupOptions()
-            Hint("Was du hier abwählst, bleibt in der Sicherung, wenn es schon dort ist.").padding(16)
-            if engine.settings.isOn { BackgroundSection().padding(.bottom, 16) }
+        VStack(alignment: .leading, spacing: 20) {
+            RowGroup(note: "Neue Fotos werden verschlüsselt und dann auf deinen Server geladen.") {
+                ToggleRow(icon: "arrow.up.circle", title: "Neue Fotos sichern", isOn: $engine.settings.isOn).accessibilityIdentifier("backup-on")
+            }
+            RowGroup {
+                Button { open(.scope) } label: { RowLabel(icon: "photo.on.rectangle", title: "Was gesichert wird", value: engine.settings.scope) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("backup-scope")
+                ToggleRow(icon: "antenna.radiowaves.left.and.right", title: "Auch über Mobilfunk", isOn: $engine.settings.usesCellular)
+            }
+            if engine.settings.isOn { BackgroundSection() }
         }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
     }
 }
 

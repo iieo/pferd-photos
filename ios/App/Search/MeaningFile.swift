@@ -46,6 +46,24 @@ nonisolated struct MeaningRows: Sendable {
         return result
     }
 
+    /// How similar each row is to each of `meanings`, which stand one after the other.
+    func compare(with meanings: [[Float]], _ use: (UInt32, UnsafeBufferPointer<Float>) -> Void) {
+        let width = Meaning.width, step = 1024, columns = meanings.count
+        guard columns > 0, count > 0, meanings.allSatisfy({ $0.count == width }) else { return }
+        var turned = [Float](repeating: 0, count: width * columns)
+        vDSP_mtrans(meanings.flatMap(\.self), 1, &turned, 1, vDSP_Length(width), vDSP_Length(columns))
+        var plain = [Float](repeating: 0, count: step * width), scores = [Float](repeating: 0, count: step * columns)
+        for start in stride(from: 0, to: count, by: step) {
+            let rows = min(step, count - start)
+            numbers.withUnsafeBufferPointer { vDSP_vflt8($0.baseAddress! + start * width, 1, &plain, 1, vDSP_Length(rows * width)) }
+            vDSP_mmul(plain, 1, turned, 1, &scores, 1, vDSP_Length(rows), vDSP_Length(columns), vDSP_Length(width))
+            for row in 0..<rows {
+                for column in row * columns..<(row + 1) * columns { scores[column] *= scales[start + row] }
+                scores.withUnsafeBufferPointer { use(keys[start + row], UnsafeBufferPointer(rebasing: $0[row * columns..<(row + 1) * columns])) }
+            }
+        }
+    }
+
     // MARK: On the disk
 
     private static let rowBytes = 8 + Meaning.width
@@ -72,7 +90,7 @@ nonisolated struct MeaningRows: Sendable {
         return true
     }
 
-    fileprivate func only(_ wanted: Set<UInt32>) -> MeaningRows {
+    func only(_ wanted: Set<UInt32>) -> MeaningRows {
         var rows = MeaningRows()
         for row in keys.indices where wanted.contains(keys[row]) {
             rows.keys.append(keys[row])

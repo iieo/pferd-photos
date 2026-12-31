@@ -23,22 +23,6 @@ struct SearchParts: View {
     }
 }
 
-/// Searches that find something in the own photos.
-struct SearchIdeas: View {
-    let ideas: [String]
-    let choose: (String) -> Void
-
-    var body: some View {
-        SearchChips {
-            ForEach(ideas, id: \.self) { idea in
-                Button { choose(idea) } label: { Text(idea).font(.brand(15, .medium)).lineLimit(1).searchChip() }
-                    .accessibilityHint("Sucht danach.")
-                    .accessibilityIdentifier("search-idea")
-            }
-        }
-    }
-}
-
 /// As tall without a chip as with one, so that nothing below moves when they come and go.
 private struct SearchChips<Content: View>: View {
     @ViewBuilder let content: Content

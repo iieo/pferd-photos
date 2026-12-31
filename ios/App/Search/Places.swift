@@ -88,15 +88,4 @@ nonisolated struct Places: Sendable {
         }
         return names.values.sorted { (counts[$1.label] ?? 0, $0.label) < (counts[$0.label] ?? 0, $1.label) }
     }
-
-    func towns(in found: [String: Int], isGerman: Bool) -> [String] {
-        var counts: [String: Int] = [:], countries: [String: [String]] = [:], seen: Set<String> = []
-        for town in towns {
-            let both = countries[town.country] ?? Self.countries(town.country)
-            countries[town.country] = both
-            let words = Self.words(town, both)
-            if let count = found[words], seen.insert(words).inserted { counts[town.town(isGerman: isGerman), default: 0] += count }
-        }
-        return counts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map(\.key)
-    }
 }

@@ -24,6 +24,8 @@ nonisolated struct BackupLedger: Sendable {
         var hasSmallVideo = false
         /// The version of the app whose small video the client did not take. The next one tries again.
         var refusedSmallVideo: String?
+        /// Its upload goes on although its album is not chosen: the person asked for it, or it is a newer version of a saved photo.
+        var isKept: Bool?
     }
 
     private(set) var entries: [String: Entry] = [:]

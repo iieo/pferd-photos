@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Everything between "no account" and a running backup, one question per page.
 struct SetupView: View {
-    enum Page: Hashable { case server, start, email, code, login, organization, forgot, claim, claimCode, words, quiz, options }
+    enum Page: Hashable { case server, start, email, code, login, organization, forgot, claim, claimCode, words, quiz, options, albums }
 
     @Environment(Account.self) private var account
     @Environment(PanelControl.self) private var panel
@@ -56,7 +56,7 @@ struct SetupView: View {
 
     /// What would have to be typed, asked for or written down again.
     private var holds: Bool {
-        if page == .options { return false }
+        if page == .options || page == .albums { return false }
         return [.code, .claimCode, .organization, .words, .quiz].contains(page) || address != firstAddress || email != account.email || !(password + enteredWords + invite + accountID).isEmpty
     }
 
@@ -79,6 +79,7 @@ struct SetupView: View {
         case .words: "Dein Recovery Key"
         case .quiz: "Kurz prüfen"
         case .options: "Was wird gesichert?"
+        case .albums: "Alben auswählen"
         }
     }
 
@@ -98,6 +99,7 @@ struct SetupView: View {
             case .words: wordsPage
             case .quiz: RecoveryQuiz(words: words ?? "") { account.setRecoveryChecked(true); pages = [.options] }
             case .options: optionsPage
+            case .albums: albumsPage
             }
         }
     }
@@ -339,13 +341,22 @@ struct SetupView: View {
 
     @ViewBuilder
     private var optionsPage: some View {
-        BackupOptions().padding(.horizontal, -16)
+        ScopeSetup { pages.append(.albums) }.padding(.horizontal, -16)
+        if account.engine.settings.savesNothing { FormError(text: String(localized: "Wähle erst aus, was gesichert werden soll.")) }
         Button {
             account.engine.settings.isOn = true
             panel.close()
         } label: { Text("Sicherung starten").frame(maxWidth: .infinity) }
             .buttonStyle(PrimaryButtonStyle())
+            .disabled(account.engine.settings.savesNothing)
             .accessibilityIdentifier("start-backup")
         TextButton(title: "Später", id: "later") { panel.close() }
+    }
+
+    @ViewBuilder
+    private var albumsPage: some View {
+        Hint("Gesichert werden nur Fotos aus diesen Alben, auch alle, die noch dazukommen.")
+        ScopeAlbums().padding(.horizontal, -16)
+        Button { pages.removeLast() } label: { Text("Fertig").frame(maxWidth: .infinity) }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("albums-done")
     }
 }

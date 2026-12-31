@@ -9,20 +9,23 @@ struct PeoplePage: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Hint("Vergleiche mit jeder Person einmal den Sicherheitscode. So merkst du, wenn jemand die Schlüssel vertauscht.").padding(.horizontal, 16).padding(.vertical, 6)
-            Button { open(.findPerson) } label: { RowLabel(icon: "magnifyingglass", title: "Person suchen") }.accessibilityIdentifier("find-contact")
-            Line()
+        VStack(alignment: .leading, spacing: 20) {
+            RowGroup(note: "Vergleiche mit jeder Person einmal den Sicherheitscode. So merkst du, wenn jemand die Schlüssel vertauscht.") {
+                Button { open(.findPerson) } label: { RowLabel(icon: "magnifyingglass", title: "Person suchen") }.accessibilityIdentifier("find-contact")
+            }
             if people == nil, errorMessage == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
-            if let errorMessage { FormError(text: errorMessage).padding(16) }
-            ForEach(people ?? [], id: \.accountId) { person in
-                Button { open(.safetyCode(person.accountId)) } label: {
-                    DetailRow(icon: person.trust == .verified ? "checkmark.shield" : "person", title: Text(verbatim: account.name(of: person.accountId, person.email)), detail: account.names[person.accountId] == nil ? note(person.trust) : Text("\(Text(verbatim: Account.address(person.email))) · \(note(person.trust))"), isWarning: person.trust == .changed)
+            if let errorMessage { FormError(text: errorMessage).padding(.horizontal, 16) }
+            RowGroup {
+                ForEach(people ?? [], id: \.accountId) { person in
+                    Button { open(.safetyCode(person.accountId)) } label: {
+                        DetailRow(icon: person.trust == .verified ? "checkmark.shield" : "person", title: Text(verbatim: account.name(of: person.accountId, person.email)), detail: account.names[person.accountId] == nil ? note(person.trust) : Text("\(Text(verbatim: Account.address(person.email))) · \(note(person.trust))"), isWarning: person.trust == .changed)
+                    }
+                    .accessibilityIdentifier("contact-\(person.email)")
                 }
-                .accessibilityIdentifier("contact-\(person.email)")
-                Line()
             }
         }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
         .buttonStyle(.plain)
         .task(id: account.lastSync) {
             do { (people, errorMessage) = (try await account.signedIn().contacts(), nil) } catch { if !Task.isCancelled, people == nil { errorMessage = ErrorText.text(error) } }

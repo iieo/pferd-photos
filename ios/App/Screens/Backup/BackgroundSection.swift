@@ -12,8 +12,8 @@ struct BackgroundSection: View {
     private struct Reason: Hashable { let phase: ScenePhase, status: Bool, usesCellular: Bool }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionTitle(text: "Bei geschlossener App")
+        VStack(alignment: .leading, spacing: 8) {
+            GroupTitle(text: "Bei geschlossener App")
             VStack(alignment: .leading, spacing: 14) {
                 Text(Self.text(note)).font(.brand(16, .medium)).accessibilityIdentifier("background-last")
                 ForEach(brakes, id: \.self) { brake in
@@ -33,9 +33,11 @@ struct BackgroundSection: View {
                     UnderlinedButton(title: "Kurzbefehle öffnen") { open("shortcuts://") }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.pale, in: .rect(cornerRadius: 16))
         }
+        .padding(.horizontal, 16)
         .task(id: Reason(phase: scenePhase, status: engine.status == .running, usesCellular: engine.settings.usesCellular)) { look() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.backgroundRefreshStatusDidChangeNotification).receive(on: RunLoop.main)) { _ in look() }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in look() }

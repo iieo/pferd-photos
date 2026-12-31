@@ -51,6 +51,7 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
         let node: PeopleLayout.Node
         let picture: UIImageView
         let label: UILabel
+        let name: PeopleLabels.Name
     }
 
     /// The largest zoom for the whole map, so that a few people fill the screen without looking lost or blown up.
@@ -124,9 +125,10 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
         guard new.version != map.version else { return }
         let old = Dictionary(uniqueKeysWithValues: faces.map { ($0.node.id, $0) })
         map = new
-        faces = new.nodes.map { node in
+        let names = PeopleLabels(traitCollection).names(new.nodes.map(\.name))
+        faces = zip(new.nodes, names).map { node, name in
             let known = old[node.id]
-            let face = Face(node: node, picture: known?.picture ?? UIImageView(), label: known?.label ?? UILabel())
+            let face = Face(node: node, picture: known?.picture ?? UIImageView(), label: known?.label ?? UILabel(), name: name)
             if known == nil {
                 face.picture.contentMode = .scaleAspectFill
                 face.picture.clipsToBounds = true
@@ -174,13 +176,12 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
     }
 
     private func lookChanged() {
+        let font = PeopleLabels.font(traitCollection), names = PeopleLabels(traitCollection).names(faces.map(\.node.name))
+        faces = zip(faces, names).map { Face(node: $0.node, picture: $0.picture, label: $0.label, name: $1) }
         for face in faces {
-            face.label.text = face.node.name
-            face.label.font = .brand(13, weight: .semibold, style: .footnote, maximum: 26)
+            face.label.font = font
             face.label.textColor = Theme.uiInk
             face.label.backgroundColor = Theme.uiBackground.withAlphaComponent(0.85)
-            let size = face.label.intrinsicContentSize
-            face.label.bounds.size = CGSize(width: min(size.width, 150) + 8, height: size.height + 2)
         }
         highlight()
         place()
@@ -237,7 +238,7 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
             face.picture.layer.borderColor = (isChosen ? Theme.uiInk : PeopleMapColors.ring(face.node.circle)).resolvedColor(with: traitCollection).cgColor
         }
         let color = Theme.uiMuted.resolvedColor(with: traitCollection).cgColor
-        for line in lines { line.strokeColor = color; line.opacity = choice == nil ? 0.38 : 0.05 }
+        for (step, line) in lines.enumerated() { line.strokeColor = color; line.opacity = choice == nil ? 0.3 + 0.07 * Float(step) : 0.05 }
         chosenLines.strokeColor = Theme.uiInk.resolvedColor(with: traitCollection).cgColor
         chosenLines.opacity = 0.7
         chosenLines.path = choice == nil ? nil : path(map.lines.filter(isShown))
@@ -257,28 +258,30 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
         stage.frame = CGRect(x: 0, y: 0, width: map.size.width * zoom, height: map.size.height * zoom)
         for (step, line) in lines.enumerated() {
             line.setAffineTransform(CGAffineTransform(scaleX: zoom, y: zoom))
-            line.lineWidth = (0.6 + 0.9 * CGFloat(step)) * min(1.4, max(0.7, scale)) / zoom
+            line.lineWidth = (0.75 + 0.55 * CGFloat(step)) * min(1.4, max(0.7, scale)) / zoom
         }
         chosenLines.setAffineTransform(CGAffineTransform(scaleX: zoom, y: zoom))
         chosenLines.lineWidth = 2 / zoom
 
         let bright = bright, chosen = Set(choice?.people ?? [])
-        var taken: [CGRect] = []
         for face in faces {
             let radius = face.node.radius * scale
             face.picture.bounds.size = CGSize(width: radius * 2, height: radius * 2)
             face.picture.center = CGPoint(x: face.node.center.x * zoom, y: face.node.center.y * zoom)
             face.picture.layer.cornerRadius = radius
-            face.picture.layer.borderWidth = max(1.5, min(4, radius * 0.11)) * (chosen.contains(face.node.id) ? 1.3 : 1)
+            face.picture.layer.borderWidth = max(1.25, min(2.5, radius * 0.07)) * (chosen.contains(face.node.id) ? 1.4 : 1)
         }
-        // Names that would cover each other wait until there is room. The chosen ones and the most photographed come first.
-        for face in faces.sorted(by: { (chosen.contains($0.node.id) ? 1 : 0, $0.node.radius, $1.node.id) > (chosen.contains($1.node.id) ? 1 : 0, $1.node.radius, $0.node.id) }) {
-            let isChosen = chosen.contains(face.node.id), size = face.label.bounds.size
-            face.label.center = CGPoint(x: face.picture.center.x, y: face.picture.center.y + face.node.radius * scale + size.height / 2 + 1)
-            let fits = bright?.contains(face.node.id) ?? (face.node.radius * scale >= 9)
-            let isFree = isChosen || fits && !taken.contains { $0.intersects(face.label.frame) }
-            face.label.alpha = isFree ? 1 : 0
-            if isFree { taken.append(face.label.frame) }
+        // Names without room wait until the map is closer. The chosen ones and the most photographed come first.
+        let order = faces.indices.filter { bright?.contains(faces[$0].node.id) ?? (faces.count <= PeopleLayout.mostNamed || faces[$0].node.radius * scale >= 9) }.sorted { (faces[$1].node.radius, faces[$0].node.id) < (faces[$0].node.radius, faces[$1].node.id) }
+        let names = PeopleMapNames(faces.map { PeopleMapNames.Face(center: $0.picture.center, radius: $0.node.radius * scale, full: $0.name.fullSize, short: $0.name.shortSize) })
+        let places = names.places(order: order, always: Set(order.filter { chosen.contains(faces[$0].node.id) }), size: stage.frame.size)
+        for (number, face) in faces.enumerated() {
+            face.label.alpha = places[number] == nil ? 0 : 1
+            guard let place = places[number] else { continue }
+            let text = place.isShort ? face.name.short : face.name.full
+            if face.label.text != text { face.label.text = text }
+            face.label.bounds.size = place.frame.size
+            face.label.center = CGPoint(x: place.frame.midX, y: place.frame.midY)
         }
     }
 
@@ -382,8 +385,10 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
 
     private func uncover(_ id: String) {
         guard topInset > 0, let face = faces.first(where: { $0.node.id == id }) else { return }
-        let hidden = contentOffset.y + topInset + 8 - face.picture.frame.minY
-        if hidden > 0 { setContentOffset(CGPoint(x: contentOffset.x, y: max(-contentInset.top, contentOffset.y - hidden)), animated: !reducesMotion) }
+        let above = contentOffset.y + topInset + 8 - face.picture.frame.minY
+        let below = face.label.frame.maxY + 8 - (contentOffset.y + bounds.height - safeAreaInsets.bottom)
+        guard above > 0 || below > 0 else { return }
+        setContentOffset(inRange(CGPoint(x: contentOffset.x, y: contentOffset.y + (above > 0 ? -above : below))), animated: !reducesMotion)
     }
 
     func move(to new: PeopleMapView.Focus?) {
@@ -454,5 +459,17 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
             if away <= 14, away < best?.distance ?? .infinity { best = (line, away) }
         }
         return best.map { .pair(map.nodes[$0.line.one].id, map.nodes[$0.line.other].id) }
+    }
+}
+
+extension PeopleLabels {
+    static func font(_ traits: UITraitCollection) -> UIFont {
+        let font = UIFont(name: BrandFont.name(.semibold), size: 13) ?? .systemFont(ofSize: 13, weight: .semibold)
+        return UIFontMetrics(forTextStyle: .footnote).scaledFont(for: font, maximumPointSize: 26, compatibleWith: traits)
+    }
+
+    init(_ traits: UITraitCollection) {
+        let font = Self.font(traits)
+        self.init { ($0 as NSString).size(withAttributes: [.font: font]) }
     }
 }

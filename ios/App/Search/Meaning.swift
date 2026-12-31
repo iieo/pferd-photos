@@ -9,7 +9,7 @@ nonisolated enum Meaning {
     static let name = "siglip2-b16-224-1"
     static let width = 768
     static let side = 224
-    /// How similar the best photo has to be, otherwise nothing is shown. Measured, see README.md.
+    /// How similar the best photo has to be to count as found. Below that only the closest few are shown, and only when nothing else fits. Measured, see README.md.
     static let least: Float = 0.105
     /// What is shown with it, as a part of its similarity.
     static let share: Float = 0.75

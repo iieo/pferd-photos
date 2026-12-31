@@ -22,6 +22,8 @@ final class BackupEngine {
     private(set) var unsaved: Set<String> = []
     /// Not saved, because their backup was deleted.
     private(set) var leftOut: Set<String> = []
+    /// Chosen, but not on this device, or not visible for the app.
+    private(set) var missingAlbums: Set<String> = []
     private(set) var failures: [String: PhotoFailure] = [:]
     private(set) var openBytes: UInt64 = 0
     /// The client decides when a queue that has to wait goes on.
@@ -34,10 +36,15 @@ final class BackupEngine {
         didSet {
             guard settings != oldValue else { return }
             settings.save()
-            if pause != nil || !settings.isOn { stop() }
+            let leavesOutMore = settings.leavesOutMore(than: oldValue)
+            if leavesOutMore { mayHoldUnwanted = true }
+            if pause != nil || !settings.isOn || leavesOutMore { stop() }
             wake()
         }
     }
+
+    /// Nothing is chosen, or none of the chosen albums is there.
+    var hasNothingToSave: Bool { settings.savesNothing || settings.albums.map { $0 == missingAlbums } == true }
 
     var saved: Int { max(0, total - unsaved.count) }
 
@@ -52,6 +59,10 @@ final class BackupEngine {
     /// Of this round and not yet handed to the queue.
     @ObservationIgnored private var untouched: Set<String> = []
     @ObservationIgnored private var sender: Sender?
+    /// The queue was not compared with the choice since something was taken out of it.
+    @ObservationIgnored private var mayHoldUnwanted = false
+    /// Saved by hand at this moment.
+    @ObservationIgnored private var asked: Set<String> = []
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var matching: Task<Void, Never>?
 
@@ -82,7 +93,9 @@ final class BackupEngine {
         self.session = session
         ledger = BackupLedger(url: BackupFiles.ledger)
         settings = BackupSettings.load()
-        (names, failures, unsaved, leftOut, total, openBytes, resumesAt) = (BackupNames(), [:], [], [], 0, 0, nil)
+        // The app may have ended before the queue followed the last choice.
+        mayHoldUnwanted = settings.albums != nil || !settings.savesEveryKind
+        (names, failures, unsaved, leftOut, missingAlbums, total, openBytes, resumesAt) = (BackupNames(), [:], [], [], [], 0, 0, nil)
         status = settings.isOn ? .checking : .off
         wake()
     }
@@ -152,12 +165,12 @@ final class BackupEngine {
         needsRun = false
         guard let session else { return }
         guard settings.isOn else {
-            (status, unsaved, leftOut, total) = (.off, [], [], 0)
+            (status, unsaved, leftOut, missingAlbums, total) = (.off, [], [], [], 0)
             return
         }
         do {
             if status != .running { status = .checking }
-            let plan = try await makePlan(session)
+            let plan = try await makeCleanPlan(session)
             try Task.checkCancellation()
             if let pause {
                 status = .paused(pause)
@@ -220,9 +233,25 @@ final class BackupEngine {
         }
     }
 
+    /// Takes out of the queue what is not chosen anymore.
+    private func makeCleanPlan(_ session: PhotoSession) async throws -> BackupPlan {
+        let choice = settings
+        var plan = try await makePlan(session)
+        if !plan.dropped.isEmpty {
+            for upload in try await session.uploads() where !upload.waitsForAlbum {
+                guard let photo = upload.localId.map(AssetPart.photo), plan.dropped.contains(photo), !asked.contains(photo) else { continue }
+                try await session.cancelUpload(fileId: upload.fileId)
+            }
+            // The same picture can be in the library twice, and the other one may still be wanted.
+            plan = try await makePlan(session)
+        }
+        if choice == settings { mayHoldUnwanted = false }
+        return plan
+    }
+
     private func makePlan(_ session: PhotoSession) async throws -> BackupPlan {
         names = try await BackupNames.load(session)
-        let plan = await BackupPlan.make(settings: settings, ledger: ledger, names: names)
+        let plan = await BackupPlan.make(settings: settings, ledger: ledger, names: names, asked: asked)
         try Task.checkCancellation()
         for new in plan.changed where ledger[new.id]?.signature == new.signature {
             ledger.update([new.id]) { ($0.isTrashed, $0.isExcluded, $0.modified, $0.taken) = (new.isTrashed, new.isExcluded, new.modified, new.taken) }
@@ -230,6 +259,7 @@ final class BackupEngine {
         total = plan.total
         unsaved = plan.unsaved
         leftOut = plan.leftOut
+        missingAlbums = plan.missingAlbums
         return plan
     }
 
@@ -267,7 +297,7 @@ final class BackupEngine {
             try await waitForRoom(session, sender)
             do {
                 let queued = try await PhotoQueueing.queue(id, known: names.saved, in: session)
-                ledger.set([queued.entry])
+                note(queued.entry)
                 untouched.remove(id)
                 sender.start()
             } catch AssetExport.Failure.gone {
@@ -285,6 +315,14 @@ final class BackupEngine {
             if upload.error == "quota_exceeded" { throw ClientError.QuotaExceeded }
             if let name = upload.localId { failures[AssetPart.photo(of: name)] = .refused }
         }
+    }
+
+    /// The queue has forgotten the older version as soon as the newer one is in it, so it is remembered here.
+    private func note(_ entry: BackupLedger.Entry, isAsked: Bool = false) {
+        let before = ledger[entry.id]
+        var entry = entry
+        if isAsked || names.saved[entry.id] != nil || before?.isSettled == true || before?.isKept == true { entry.isKept = true }
+        ledger.set([entry])
     }
 
     private func cleanQueue(_ session: PhotoSession) async throws {
@@ -452,9 +490,12 @@ final class BackupEngine {
     func saveNow(_ assets: [PHAsset], albums: [String]) async throws {
         guard let session else { throw ClientError.Unauthorized }
         var leftOut: UInt32 = 0
+        let ids = Set(assets.map(\.localIdentifier))
+        asked.formUnion(ids)
+        defer { asked.subtract(ids) }
         for asset in assets {
             let queued = try await PhotoQueueing.queue(asset.localIdentifier, albums: albums, known: names.saved, in: session)
-            ledger.set([queued.entry])
+            note(queued.entry, isAsked: true)
             if queued.isLeftOut { leftOut += 1 }
         }
         do {
@@ -515,6 +556,7 @@ final class BackupEngine {
         stop()
         while task != nil, !isInFront, .now < end - .seconds(2) { await Self.rest(.milliseconds(50)) }
         guard let session, settings.isOn, pause == nil else { return }
+        if mayHoldUnwanted { guard (try? await makeCleanPlan(session)) != nil else { return } }
         var last = Duration.zero
         for bytes in BackgroundPlan.steps {
             let start = ContinuousClock.now

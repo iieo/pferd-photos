@@ -43,6 +43,7 @@ final class PhotoIndex {
             await task?.value
             guard !self.isOn else { return }
             await NoteBook.shared.deleteEverything()
+            await TopicSorter.shared.forget()
             (status, done, total) = (.off, 0, 0)
             revision += 1
             library?.use(PhotoStacks())

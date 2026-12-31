@@ -26,10 +26,16 @@ struct AutoSharePage: View {
 
     @ViewBuilder
     private func on(_ rule: AutoSharing.Rule) -> some View {
-        Label("Neue Fotos kommen von selbst in „\(album.title)“", systemImage: "checkmark.circle").font(.brand(17, .semibold)).accessibilityIdentifier("auto-on")
-        Text(rule.choice.summary(library.albums)).font(.brand(16))
-        if !engine.settings.isOn { Hint("Die Sicherung ist aus. Solange kommt nichts Neues dazu.") }
-        Hint("Was schon im Album ist, bleibt nach dem Ausschalten dort.")
+        RowGroup(note: "Was schon im Album ist, bleibt nach dem Ausschalten dort.") {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Neue Fotos kommen von selbst in „\(album.title)“", systemImage: "checkmark.circle").font(.brand(17, .semibold)).accessibilityIdentifier("auto-on")
+                Text(rule.choice.summary(library.albums)).font(.brand(16)).foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+        }
+        .padding(.horizontal, -16)
+        if engine.settings.isOn { backupWarning(rule.choice) } else { Hint("Die Sicherung ist aus. Solange kommt nichts Neues dazu.") }
         WorkButton(title: "Ausschalten", id: "auto-off") {
             try AutoSharing.shared.turnOff(album.id)
             done()
@@ -41,17 +47,25 @@ struct AutoSharePage: View {
         Hint("Neue Fotos aus deiner Auswahl kommen nach dem Sichern von selbst in dieses Album. Alle, die es öffnen können, sehen sie dann. Der Aufnahmeort wird nie mitgeschickt.")
         if !engine.settings.isOn { Hint("Dafür muss die Sicherung an sein. Schalte sie im Menü ein.") }
         Picker("Welche Fotos?", selection: $usesDays) {
-            Text("Aus Ordnern").tag(false)
+            Text("Aus Alben").tag(false)
             Text("Aus einem Zeitraum").tag(true)
         }
         .pickerStyleForChoices()
         if usesDays {
-            DatePicker("Von", selection: $from, displayedComponents: .date).font(.brand(16, .medium))
-            DatePicker("Bis", selection: $to, in: from..., displayedComponents: .date).font(.brand(16, .medium))
+            RowGroup {
+                Group {
+                    DatePicker("Von", selection: $from, displayedComponents: .date)
+                    DatePicker("Bis", selection: $to, in: from..., displayedComponents: .date)
+                }
+                .font(.brand(16, .medium))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            }
+            .padding(.horizontal, -16)
         } else if deviceAlbums.isEmpty {
             Hint("Auf diesem Gerät gibt es noch keine Alben. Lege eines an oder nimm einen Zeitraum.")
         } else {
-            VStack(spacing: 0) {
+            RowGroup {
                 ForEach(deviceAlbums) { folder in
                     let isChosen = folders.contains(folder.id)
                     Button { if isChosen { folders.remove(folder.id) } else { folders.insert(folder.id) } } label: {
@@ -61,19 +75,21 @@ struct AutoSharePage: View {
                             Spacer(minLength: 8)
                             Text(folder.count.formatted()).font(.brand(15)).foregroundStyle(Theme.muted)
                         }
-                        .frame(minHeight: 48)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 50)
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                     .accessibilityIdentifier("folder-\(folder.title)")
-                    Line()
                 }
             }
+            .padding(.horizontal, -16)
         }
         if existing > 0 {
-            Toggle(isOn: $withExisting) { Text("Auch die \(existing) vorhandenen Fotos teilen").font(.brand(16, .medium)) }.toggleStyle(InkToggleStyle()).accessibilityIdentifier("auto-existing")
+            RowGroup { ToggleRow(title: "Auch die \(existing) vorhandenen Fotos teilen", isOn: $withExisting).accessibilityIdentifier("auto-existing") }.padding(.horizontal, -16)
         }
+        if engine.settings.isOn { backupWarning(choice) }
         WorkButton(title: "Einschalten", isEnabled: engine.settings.isOn && (usesDays || !folders.isEmpty), id: "auto-start") {
             try await AutoSharing.shared.turnOn(choice, for: album.id, withExisting: withExisting && existing > 0)
         }
@@ -84,6 +100,27 @@ struct AutoSharePage: View {
         }
         .onChange(of: from) { if to < from { to = from } }
     }
+
+    /// Only saved photos are shared, so an album that is not saved would never give anything.
+    @ViewBuilder
+    private func backupWarning(_ choice: AutoSharing.Choice) -> some View {
+        if let saved = engine.settings.albums {
+            switch choice {
+            case .folders(let ids):
+                let names = library.albums.filter { ids.contains($0.id) && !saved.contains($0.id) }.map(\.title)
+                if !names.isEmpty { warning("Nicht in deiner Sicherung: \(names.formatted(.list(type: .and))). Geteilt werden daraus nur Fotos, die schon gesichert sind. Ändern kannst du das im Menü unter „Was gesichert wird“.") }
+            case .days:
+                warning("Du sicherst nur ausgewählte Alben. Geteilt werden nur Fotos, die gesichert sind. Ändern kannst du das im Menü unter „Was gesichert wird“.")
+            }
+        }
+    }
+
+    private func warning(_ text: LocalizedStringKey) -> some View {
+        Label { Text(text).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
+            .font(.brand(15))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("auto-not-saved")
+    }
 }
 
 extension AutoSharing.Choice {
@@ -91,7 +128,7 @@ extension AutoSharing.Choice {
         switch self {
         case .folders(let ids):
             let names = albums.filter { ids.contains($0.id) }.map(\.title)
-            return names.isEmpty ? String(localized: "Die gewählten Ordner gibt es nicht mehr.") : String(localized: "Aus: \(names.formatted(.list(type: .and)))")
+            return names.isEmpty ? String(localized: "Die gewählten Alben gibt es nicht mehr.") : String(localized: "Aus: \(names.formatted(.list(type: .and)))")
         case .days(let from, let to): return String(localized: "Aufgenommen vom \(from.formatted(date: .long, time: .omitted)) bis \(to.formatted(date: .long, time: .omitted))")
         }
     }
@@ -106,22 +143,25 @@ struct AutoShareList: View {
         VStack(alignment: .leading, spacing: 0) {
             if let errorMessage { FormError(text: errorMessage).padding(16) }
             if AutoSharing.shared.rules.isEmpty { Hint("Kein Album bekommt Fotos von selbst.").padding(16) }
-            ForEach(AutoSharing.shared.rules, id: \.album) { rule in
-                let title = library.albums.first { $0.id == rule.album }?.title ?? String(localized: "Album")
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: title).font(.brand(16, .medium))
-                        Text(rule.choice.summary(library.albums)).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
+            RowGroup {
+                ForEach(AutoSharing.shared.rules, id: \.album) { rule in
+                    let title = library.albums.first { $0.id == rule.album }?.title ?? String(localized: "Album")
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: title).font(.brand(16, .medium))
+                            Text(rule.choice.summary(library.albums)).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
+                        }
+                        Spacer(minLength: 0)
+                        Button { do { try AutoSharing.shared.turnOff(rule.album) } catch { errorMessage = ErrorText.text(error) } } label: { Text("Ausschalten").font(.brand(15, .semibold)).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Automatisches Teilen in „\(title)“ ausschalten")
                     }
-                    Spacer(minLength: 0)
-                    Button { do { try AutoSharing.shared.turnOff(rule.album) } catch { errorMessage = ErrorText.text(error) } } label: { Text("Ausschalten").font(.brand(15, .semibold)).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Automatisches Teilen in „\(title)“ ausschalten")
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                Line()
             }
         }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
     }
 }

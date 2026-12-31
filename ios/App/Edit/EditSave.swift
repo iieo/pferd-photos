@@ -47,7 +47,8 @@ enum EditSave {
                 try await EditVideo.write(recipe, from: source.url, to: try output.renderedContentURL(for: .quickTimeMovie), onProgress: onProgress)
             } else if source.isLive, keepsFilm(recipe) {
                 guard let context = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw EditRender.Failure.unreadable }
-                context.frameProcessor = { frame, _ in EditRender.apply(recipe, to: frame.image.atZero) }
+                let ink = EditInk()
+                context.frameProcessor = { frame, _ in EditRender.apply(recipe, to: frame.image.atZero, ink: ink) }
                 try await context.saveLivePhoto(to: output)
             } else {
                 let type: UTType = source.type.conforms(to: .heic) && output.supportedRenderedContentTypes.contains(.heic) ? .heic : .jpeg

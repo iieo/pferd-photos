@@ -20,8 +20,6 @@ struct SearchView: View {
         /// Of people the text was understood as.
         var names: [String] = []
         let photos: PhotoList
-        /// So many of the photos have what was asked for, those after them only look like it.
-        let exact: Int
         let query: SearchQuery
         /// Words that no photo fits, then the photos are those for the rest.
         var missing: String?
@@ -39,10 +37,16 @@ struct SearchView: View {
     @State private var vocabulary = SearchVocabulary()
     /// Increases with every new vocabulary.
     @State private var edition = 0
-    /// Revision of the library and what was locked when the vocabulary was made.
+    /// Revision of the library when the vocabulary was made.
     @State private var learned = -1
-    @State private var locked: Set<String> = []
-    @State private var ideas: [String] = []
+    /// Only with those that have photos.
+    @State private var kinds: [SearchQuery.Kind: Int]?
+    /// Starts with the numbers from last time, so that the page does not move when the new ones arrive.
+    @State private var topics = SearchTopic.lastCounts
+    /// For what `topics` were counted.
+    @State private var counted: TopicKey?
+    /// The first count can take a while, the page appears without it then.
+    @State private var hasWaited = false
     @State private var request: SearchRequest?
     @State private var found: Found?
     @FocusState private var isTyping: Bool
@@ -53,13 +57,13 @@ struct SearchView: View {
                 ScreenHeader(title: String(localized: "Suche")) { MenuButton(action: openMenu) }
                 ReceiptBar()
                 SearchField(text: $text, prompt: "Motiv, Text, Ort oder Datum", label: "Fotos durchsuchen").focused($isTyping).padding(.horizontal, 16).padding(.bottom, 10)
-                if isTextEmpty { SearchIdeas(ideas: ideas, choose: use) } else { SearchParts(parts: request?.parts ?? []) { use($0.rest) } }
+                if !isTextEmpty { SearchParts(parts: request?.parts ?? []) { use($0.rest) } }
                 ScrollView {
                     VStack(spacing: 8) {
                         if isTextEmpty {
-                            if let memories { start(memories) }
+                            if let memories, let kinds, hasWaited || topics != nil || !index.isOn { start(memories, kinds) }
                         } else { results }
-                        if !isTextEmpty || memories != nil { IndexProgress().padding(.top, 16) }
+                        if !isTextEmpty || memories != nil && kinds != nil && (hasWaited || topics != nil || !index.isOn) { IndexProgress().padding(.top, 16) }
                     }
                     .padding(.bottom, 110)
                 }
@@ -83,6 +87,17 @@ struct SearchView: View {
             await people
             if let new, !Task.isCancelled { memories = new }
         }
+        .task(id: KindKey(library: library.revision, isLookedThrough: isLookedThrough)) {
+            guard library.timeline != nil else { return }
+            let new = await library.counts(of: SearchQuery.Kind.media)
+            if !Task.isCancelled { kinds = new.filter { $0.value > 0 } }
+        }
+        .task(id: isActive) {
+            guard isActive, !hasWaited else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { hasWaited = true }
+        }
+        .task(id: TopicKey(library: library.revision, index: index.revision, isOn: index.isOn, isActive: isActive)) { await countTopics() }
         .task(id: Sources(library: library.revision, index: index.revision, people: FacePeople.shared.revision)) { await learn() }
         .task(id: SearchKey(text: text, library: library.revision, edition: edition)) { await search() }
     }
@@ -93,11 +108,26 @@ struct SearchView: View {
         let people: Int
     }
 
+    private struct KindKey: Hashable {
+        let library: Int
+        /// The names of files in the backup say more about them.
+        let isLookedThrough: Bool
+    }
+
+    private struct TopicKey: Hashable {
+        let library: Int
+        let index: Int
+        let isOn: Bool
+        let isActive: Bool
+    }
+
     private struct SearchKey: Hashable {
         let text: String
         let library: Int
         let edition: Int
     }
+
+    private var isLookedThrough: Bool { index.total > 0 && index.done >= index.total }
 
     private var isTextEmpty: Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
 
@@ -109,7 +139,7 @@ struct SearchView: View {
     // MARK: Start
 
     @ViewBuilder
-    private func start(_ memories: [Memory]) -> some View {
+    private func start(_ memories: [Memory], _ kinds: [SearchQuery.Kind: Int]) -> some View {
         if !memories.isEmpty {
             SectionTitle(text: "Heute vor …")
             ScrollView(.horizontal) {
@@ -125,24 +155,49 @@ struct SearchView: View {
         }
         FaceSearchSection()
         SectionTitle(text: "Entdecken").padding(.top, 6)
+        NavigationLink(value: Destination.map) { RowLabel(icon: "map", title: "Karte") }.buttonStyle(.plain)
+        important
+        let shown = SearchQuery.Kind.media.filter { kinds[$0] != nil }
+        if !shown.isEmpty {
+            SectionTitle(text: "Medienarten").padding(.top, 6)
+            rows(shown) { row($0.icon, $0.label, kinds[$0], SearchQuery(kinds: [$0], leavesOutArchive: true)) }
+        }
+    }
+
+    @ViewBuilder
+    private var important: some View {
+        let shown = SearchTopic.allCases.filter { topics?[$0] != nil }
+        if !index.isOn {
+            SectionTitle(text: "Wichtiges").padding(.top, 6)
+            note("Dokumente, Belege, Ausweise und Ähnliches findet die App von selbst, wenn sie Inhalte erkennen darf. Das passiert nur auf diesem Gerät.")
+            Button { index.setOn(true) } label: { RowLabel(icon: "text.viewfinder", title: "Inhalte erkennen einschalten", leadsSomewhere: false) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("turn-on-topics")
+        } else if !shown.isEmpty {
+            SectionTitle(text: "Wichtiges").padding(.top, 6)
+            rows(shown) { row($0.icon, $0.label, topics?[$0], SearchQuery(topic: $0, leavesOutArchive: true)) }
+            if isLookedThrough, !index.isFinished, !PhotoIndex.isCharging { note("Beim Laden liest die App auch den Text in den übrigen Bildern. Dann kommt vielleicht noch etwas dazu.") }
+        } else if topics != nil, index.done < index.total {
+            SectionTitle(text: "Wichtiges").padding(.top, 6)
+            note("Dokumente, Belege, Ausweise und Ähnliches erscheinen hier, sobald die App sie gefunden hat.")
+        }
+    }
+
+    private func rows<Item: Hashable>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> some View) -> some View {
         VStack(spacing: 0) {
-            NavigationLink(value: Destination.map) { RowLabel(icon: "map", title: "Karte") }
-            Line()
-            kindRow("video", "Videos", .videos)
-            Line()
-            kindRow("livephoto", "Live Photos", .live)
-            Line()
-            kindRow("camera.viewfinder", "Bildschirmfotos", .screenshots)
-            Line()
-            kindRow("pano", "Panoramen", .panoramas)
+            ForEach(items, id: \.self) { item in
+                if item != items.first { Line() }
+                row(item)
+            }
         }
         .buttonStyle(.plain)
     }
 
-    private func kindRow(_ icon: String, _ title: LocalizedStringResource, _ kind: SearchQuery.Kind) -> some View {
-        NavigationLink(value: Destination.photos(.search(SearchQuery(kinds: [kind])), title: String(localized: title))) {
-            RowLabel(icon: icon, title: LocalizedStringKey(title.key))
-        }
+    private func row(_ icon: String, _ title: String, _ count: Int?, _ query: SearchQuery) -> some View {
+        let value = count?.formatted() ?? ""
+        return NavigationLink(value: Destination.photos(.search(query), title: title)) { RowLabel(icon: icon, title: LocalizedStringKey(title), value: value) }
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
     }
 
     // MARK: Results
@@ -175,29 +230,27 @@ struct SearchView: View {
             }
         }
         ForEach(found.names, id: \.self) { FaceSearchResults(text: $0) }
-        if found.photos.count > 0 {
-            if let missing = found.missing { note("Zu „\(missing)“ passt keines deiner Fotos. Das hier passt zum Rest.") } else if found.photos.match == .partly { note("Kein Foto passt zu allem. Diese passen zum Teil.") } else if found.exact == 0 { note("Kein Foto passt genau. Diese sehen ähnlich aus.") }
+        let isNamed = !albums.isEmpty || found.names.contains { !FaceSearchResults.find($0).isEmpty }
+        // Whoever looks for an album or a person does not want pictures that hardly fit.
+        if found.photos.count > 0, !(isNamed && found.photos.match == .closest) {
+            if let missing = found.missing { note("Zu „\(missing)“ passt keines deiner Fotos. Das hier passt zum Rest.") }
             HStack {
-                SectionTitle(text: found.exact > 0 ? "\(found.exact) Fotos" : "Ähnliche Fotos")
+                SectionTitle(text: found.photos.match == nil ? "\(found.photos.count) Fotos" : "Beste Treffer")
                 NavigationLink(value: all(found)) { Text("Alle").font(.brand(16, .semibold)).frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
                     .padding(.trailing, 16)
             }
-            if found.exact > 0 { preview(found, 0..<min(found.exact, 24)) }
-            if found.exact < found.photos.count {
-                if found.exact > 0 { SectionTitle(text: "Ähnliche Fotos").padding(.top, 8) }
-                preview(found, found.exact..<min(found.photos.count, found.exact + (found.exact > 0 ? 12 : 24)))
-            }
-        } else if albums.isEmpty, found.names.allSatisfy({ FaceSearchResults.find($0).isEmpty }) {
+            preview(found)
+        } else if !isNamed {
             nothing
         }
     }
 
     private func all(_ found: Found) -> Destination { .photos(.search(found.query), title: found.text) }
 
-    private func preview(_ found: Found, _ range: Range<Int>) -> some View {
+    private func preview(_ found: Found) -> some View {
         NavigationLink(value: all(found)) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 4), spacing: 2) {
-                ForEach(range, id: \.self) { index in
+                ForEach(0..<min(found.photos.count, 24), id: \.self) { index in
                     Thumbnail(item: found.photos.item(at: index), pixels: 300).aspectRatio(1, contentMode: .fit)
                 }
             }
@@ -218,10 +271,6 @@ struct SearchView: View {
             Button("Einschalten") { index.setOn(true) }.buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("turn-on-content-search")
         } else {
             EmptyMessage(icon: "magnifyingglass", title: "Nichts gefunden", message: advice).padding(.top, 40)
-            if !ideas.isEmpty {
-                SectionTitle(text: "Damit findest du etwas")
-                SearchIdeas(ideas: ideas, choose: use)
-            }
         }
     }
 
@@ -246,50 +295,50 @@ struct SearchView: View {
         let request = await Self.read(text, reader)
         guard !Task.isCancelled else { return }
         self.request = request
-        var result = if let query = request?.query { await look(for: query) } else { Found(photos: .empty, exact: 0, query: SearchQuery()) }
+        var result = if let query = request?.query { await look(for: query) } else { Found(photos: .empty, query: SearchQuery()) }
         guard !Task.isCancelled else { return }
         let names = request?.parts.filter { $0.kind == .person }.map(\.label) ?? []
         (result.text, result.names) = (text, names.isEmpty ? [text] : names)
-        let isNew = found?.photos.count != result.photos.count || found?.exact != result.exact
+        let isNew = found?.photos.count != result.photos.count
         found = result
-        if isNew { AccessibilityNotification.Announcement(result.exact == 0 && result.photos.count > 0 ? String(localized: "Ähnliche Fotos") : String(localized: "\(result.exact) Fotos")).post() }
+        if isNew { AccessibilityNotification.Announcement(result.photos.match != nil ? String(localized: "Beste Treffer") : String(localized: "\(result.photos.count) Fotos")).post() }
     }
 
     private func look(for query: SearchQuery) async -> Found {
         let photos = await library.list(.search(query))
-        if photos.match == .best {
-            // The best come first, so their number says where the similar ones begin.
-            var exact = 0
-            if let query = query.exact { exact = await library.list(.search(query)).count }
-            return Found(photos: photos, exact: min(exact, photos.count), query: query)
-        }
-        guard photos.count == 0, query.hasFilters, !query.meaning.isEmpty, !Task.isCancelled else { return Found(photos: photos, exact: photos.count, query: query) }
+        guard photos.count == 0, query.hasFilters, !query.meaning.isEmpty, !Task.isCancelled else { return Found(photos: photos, query: query) }
         let rest = await library.list(.search(query.filtersOnly))
-        return Found(photos: rest, exact: rest.count, query: query.filtersOnly, missing: rest.count > 0 ? query.meaning : nil)
+        return Found(photos: rest, query: query.filtersOnly, missing: rest.count > 0 ? query.meaning : nil)
     }
 
-    /// Learns the names in the own photos, and which searches find something.
+    /// Learns the names in the own photos.
     private func learn() async {
         // While the photos are looked through there is something new all the time.
         if learned == library.revision { try? await Task.sleep(for: .seconds(1)) }
         guard library.timeline != nil, !Task.isCancelled else { return }
         learned = library.revision
         await LockedAlbums.shared.ready()
-        // The names of what was locked just now must not stay.
-        if LockedAlbums.shared.photos != locked { ideas = [] }
-        locked = LockedAlbums.shared.photos
         let vocabulary = await SearchVocabulary.load()
         guard !Task.isCancelled else { return }
         self.vocabulary = vocabulary
         edition += 1
-        var good: [String] = []
-        for idea in vocabulary.ideas(lastYear: years.upperBound - 1) where good.count < 4 {
-            guard let query = await Self.read(idea, reader)?.query else { continue }
-            let list = await library.list(.search(query))
+    }
+
+    /// Only while the page is open. What is known already is not looked at again.
+    private func countTopics() async {
+        let key = TopicKey(library: library.revision, index: index.revision, isOn: index.isOn, isActive: isActive)
+        guard isActive, key != counted, library.timeline != nil else { return }
+        guard index.isOn else { (topics, counted, SearchTopic.lastCounts) = (nil, key, nil); return }
+        // While the photos are looked through there is something new all the time.
+        if counted != nil { try? await Task.sleep(for: .seconds(1)) }
+        var new: [SearchTopic: Int] = [:]
+        for topic in SearchTopic.allCases {
             guard !Task.isCancelled else { return }
-            if list.count > 0, list.match != .partly { good.append(idea) }
+            let count = await library.list(.search(SearchQuery(topic: topic, leavesOutArchive: true))).count
+            if count > 0 { new[topic] = count }
         }
-        ideas = good
+        guard !Task.isCancelled else { return }
+        (topics, counted, SearchTopic.lastCounts) = (new, key, new)
     }
 
     private func loadMemories() async -> [Memory]? {

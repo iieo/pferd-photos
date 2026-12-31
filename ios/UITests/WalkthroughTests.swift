@@ -60,7 +60,10 @@ final class WalkthroughTests: XCTestCase {
         grid.cells.element(boundBy: 12).pinch(withScale: 3, velocity: 3)
         sleep(1)
         snap("4-reingezoomt")
-        app.buttons.matching(NSPredicate(format: "label ENDSWITH ' auswählen'")).firstMatch.tap()
+        // A day with many photos fills the screen, its title is further up or down.
+        let day = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' auswählen'")).firstMatch
+        for _ in 0..<8 where !day.exists { grid.swipeUp(velocity: .slow) }
+        day.tap()
         XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 3))
         snap("5-auswahl")
         app.buttons["Fertig"].tap()
@@ -123,8 +126,15 @@ final class WalkthroughTests: XCTestCase {
             app.buttons["Mehr"].firstMatch.tap()
             app.buttons["Informationen"].tap()
             XCTAssert(info.waitForExistence(timeout: 5))
-            drag(from: 0.8, to: 0.95)
+            // From the line that opens the map, which must stay closed.
+            let place = app.buttons["info-place"].firstMatch
+            if place.exists {
+                let line = place.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                line.press(forDuration: 0.05, thenDragTo: line.withOffset(CGVector(dx: 0, dy: 130)))
+            } else { drag(from: 0.8, to: 0.95) }
             XCTAssert(info.waitForNonExistence(timeout: 5))
+            sleep(1)
+            XCTAssertEqual(app.state, .runningForeground, "Pulling opened the map")
             // Zoomed in, the same movement moves the photo.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).doubleTap()
             sleep(1)
@@ -382,6 +392,11 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["Suche"].tap()
         XCTAssert(app.otherElements["index-progress"].waitForNonExistence(timeout: 120))
         sleep(3)
+        XCTAssert(app.staticTexts["Medienarten"].exists)
+        app.swipeUp()
+        sleep(1)
+        snap("39-suche-start")
+        app.swipeDown()
         let field = app.textFields["Fotos durchsuchen"]
         field.tap()
         // A number has no meaning, so only the picture with this text is found.
@@ -398,6 +413,11 @@ final class WalkthroughTests: XCTestCase {
         snap("41-suche-ort")
         app.buttons["Suche leeren"].tap()
         field.typeText("Dampflokomotive")
+        // No photo shows one, so the closest are shown.
+        XCTAssert(app.staticTexts["Beste Treffer"].waitForExistence(timeout: 10))
+        snap("42-suche-beste")
+        app.buttons["Suche leeren"].tap()
+        field.typeText("98765")
         XCTAssert(app.staticTexts["Nichts gefunden"].waitForExistence(timeout: 10))
         snap("42-suche-nichts")
         field.typeText("\n")

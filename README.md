@@ -82,6 +82,8 @@ open ios/PhotosApp.xcodeproj
 
 Choose an iPhone simulator and press Run. For a real iPhone, first select your own team under "Signing & Capabilities".
 
+**Test photos:** `scripts/seed-ios.py` fills a running simulator with places, documents, videos and people. It needs [uv](https://docs.astral.sh/uv/), the [app guide](ios/README.md#testdaten) says more.
+
 **Your own brand:** name, icon, colours and server address are set in `ios/Config/Brand.xcconfig`. The [app guide](ios/README.md) describes every setting.
 
 ## How it is built

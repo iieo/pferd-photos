@@ -149,7 +149,7 @@ extension Trip {
 
     /// The one suggestion there is right now.
     static func suggestion(_ library: PhotoLibrary) async -> Trip? {
-        guard UserDefaults.standard.object(forKey: settingKey) as? Bool ?? true, library.timeline != nil else { return nil }
+        guard UserDefaults.standard.object(forKey: settingKey) == nil || UserDefaults.standard.bool(forKey: settingKey), library.timeline != nil else { return nil }
         await LockedAlbums.shared.ready()
         // The own list already leaves out what is archived or locked.
         let list = await library.list(.search(SearchQuery(dates: [Date.now.addingTimeInterval(-400 * 86400)..<Date.now.addingTimeInterval(86400)], leavesOutArchive: true)))

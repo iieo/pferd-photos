@@ -17,8 +17,8 @@ nonisolated struct PhotoStacks: Equatable, Sendable {
 }
 
 nonisolated struct SearchHit: Hashable, Sendable {
-    /// All words were found, the picture means what was asked for, only some words were found.
-    enum Kind: Int, Sendable { case all, meaning, some }
+    /// All words were found, the picture means what was asked for, only some words were found, nothing fits well but this comes closest.
+    enum Kind: Int, Sendable { case all, meaning, some, closest }
     /// `PhotoItem.id`
     let id: String
     let kind: Kind
@@ -59,6 +59,8 @@ actor NoteBook {
     /// Only in memory while somebody searches.
     private var rows: MeaningRows?
     private var release: Task<Void, Never>?
+    /// What `TopicSorter` has not seen yet.
+    private var unsorted: Set<String> = []
 
     var isOpen: Bool { file != nil }
 
@@ -75,12 +77,13 @@ actor NoteBook {
         notes = file.load()
         self.file = file
         words = notes.mapValues(Self.searchable)
+        unsorted.formUnion(notes.keys)
         meanings = MeaningFile(key: key)
     }
 
     func deleteEverything() {
         (file, notes, words, order) = (nil, [:], [:], [])
-        (meanings, meaningKeys, rows) = (nil, nil, nil)
+        (meanings, meaningKeys, rows, unsorted) = (nil, nil, nil, [])
         try? FileManager.default.removeItem(at: NoteFile.folder)
         Keychain.delete(.search)
     }
@@ -137,6 +140,7 @@ actor NoteBook {
         for note in changed {
             notes[note.id] = note.isRemoved ? nil : note
             words[note.id] = note.isRemoved ? nil : Self.searchable(note)
+            unsorted.insert(note.id)
         }
         // Without room on the disk the notes last until the app ends, and the photos are looked at again.
         try? file?.append(changed)
@@ -160,7 +164,7 @@ actor NoteBook {
             }
             if let older = result.older { edit(result.id) { $0.older = older.isSimilar ? older.id : nil } }
             if let newer = result.newer { edit(newer.id) { $0.older = newer.isSimilar ? result.id : nil } }
-            if let text = result.text { edit(result.id) { $0.text = text } }
+            if let text = result.text { edit(result.id) { ($0.text, $0.hasCode) = (text, result.hasCode == true || $0.hasCode == true) } }
             if result.note == nil, let blur = result.blur { edit(result.id) { $0.blur = blur } }
             if let key = meanings[result.id] { edit(result.id) { $0.meaning = key } }
         }
@@ -219,20 +223,38 @@ actor NoteBook {
         if Task.isCancelled { return [] }
         let similar = await similar(to: meaning, without: Set(all.map(\.id)))
         if Task.isCancelled { return [] }
-        let known = Set(similar.map(\.id))
+        let known = Set(similar.lazy.filter { $0.kind == .meaning }.map(\.id))
         func order(_ one: SearchHit, _ other: SearchHit) -> Bool { (other.score, one.id) < (one.score, other.id) }
         return all.sorted { $0.id < $1.id } + similar.sorted(by: order) + some.filter { !known.contains($0.id) }.sorted(by: order)
     }
 
     private func similar(to text: String, without found: Set<String>) async -> [SearchHit] {
         guard Meaning.isAvailable, let numbers = try? await TextMeaning.shared.numbers(for: text), !Task.isCancelled else { return [] }
-        var scores = allRows().scores(for: numbers, least: Meaning.least * Meaning.share)
-        guard let best = scores.values.max(), best >= Meaning.least else { return [] }
-        scores = scores.filter { $0.value >= best * Meaning.share }
+        var scores = allRows().scores(for: numbers, least: -1)
+        guard let best = scores.values.max() else { return [] }
+        let kind: SearchHit.Kind = best >= Meaning.least ? .meaning : .closest
+        if kind == .meaning { scores = scores.filter { $0.value >= best * Meaning.share } }
         return notes.values.compactMap { note in
             guard let score = note.meaning.flatMap({ scores[$0] }), !found.contains(note.id) else { return nil }
-            return SearchHit(id: note.id, kind: .meaning, score: score)
+            return SearchHit(id: note.id, kind: kind, score: score)
         }
+    }
+
+    /// Everything that is new since the last call, `nil` for what is gone.
+    func takeUnsorted() -> [String: PhotoNote?] {
+        defer { unsorted = [] }
+        return Dictionary(uniqueKeysWithValues: unsorted.map { ($0, notes[$0]) })
+    }
+
+    func meanings(of keys: Set<UInt32>) -> MeaningRows { keys.isEmpty ? MeaningRows() : allRows().only(keys) }
+
+    /// Photos whose file has one of these endings, without the dot.
+    func photos(endingIn endings: Set<String>) -> Set<String> {
+        guard !endings.isEmpty else { return [] }
+        // A description can follow after the name.
+        return Set(notes.values.lazy.filter { note in
+            note.name?.split(separator: " ").contains { word in word.lastIndex(of: ".").map { endings.contains(word[word.index(after: $0)...].lowercased()) } == true } == true
+        }.map(\.id))
     }
 
     func placeCounts(without hidden: Set<String>) -> [String: Int] {
@@ -240,10 +262,6 @@ actor NoteBook {
     }
 
     func photos(at places: Set<String>) -> Set<String> { Set(notes.values.lazy.filter { $0.place.map(places.contains) == true }.map(\.id)) }
-
-    func motifCounts(without hidden: Set<String>) -> [String: Int] {
-        notes.values.reduce(into: [:]) { counts, note in if !hidden.contains(note.id) { for motif in note.motifs { counts[motif, default: 0] += 1 } } }
-    }
 
     private static func searchable(_ note: PhotoNote) -> String {
         let motifs = note.motifs.map(SearchWords.motif).joined(separator: " ")

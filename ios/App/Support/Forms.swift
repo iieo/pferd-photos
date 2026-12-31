@@ -148,3 +148,74 @@ struct TextButton: View {
         .accessibilityIdentifier(id)
     }
 }
+
+/// Rows that belong together on one calm surface, with a line between them. Without rows there is nothing at all.
+struct RowGroup<Content: View>: View {
+    var title: LocalizedStringKey?
+    var note: LocalizedStringKey?
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Group(subviews: content) { rows in
+            if !rows.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let title { GroupTitle(text: title) }
+                    VStack(spacing: 0) {
+                        ForEach(rows) { row in
+                            row
+                            if row.id != rows.last?.id { Line().padding(.horizontal, 16) }
+                        }
+                    }
+                    .background(Theme.pale, in: .rect(cornerRadius: 16))
+                    if let note { GroupNote(note) }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+}
+
+struct GroupTitle: View {
+    let text: LocalizedStringKey
+    var body: some View { Text(text).font(.brand(15, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 16).accessibilityAddTraits(.isHeader) }
+}
+
+struct GroupNote: View {
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
+    var body: some View { Text(text).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16) }
+}
+
+/// Like `RowLabel`, with a switch at the end.
+struct ToggleRow: View {
+    private let icon: String?
+    private let title: Text
+    private let detail: LocalizedStringKey?
+    @Binding private var isOn: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(icon: String? = nil, title: LocalizedStringKey, detail: LocalizedStringKey? = nil, isOn: Binding<Bool>) { self.init(icon: icon, title: Text(title), detail: detail, isOn: isOn) }
+
+    /// For names, which are not translated.
+    init(icon: String? = nil, title: Text, detail: LocalizedStringKey? = nil, isOn: Binding<Bool>) {
+        (self.icon, self.title, self.detail) = (icon, title, detail)
+        _isOn = isOn
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(spacing: 14) {
+                if let icon, !typeSize.isAccessibilitySize { Image(systemName: icon).font(.system(size: 18, weight: .medium)).frame(width: 24).accessibilityHidden(true) }
+                VStack(alignment: .leading, spacing: 2) {
+                    title.font(.brand(16, .medium))
+                    if let detail { Text(detail).font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted) }
+                }
+            }
+        }
+        .toggleStyle(InkToggleStyle())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .frame(minHeight: 50)
+    }
+}

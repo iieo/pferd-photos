@@ -11,7 +11,7 @@ nonisolated enum EditRender {
     static let context = CIContext(options: [.cacheIntermediates: false, .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3) as Any])
 
     /// What of the recipe is shown.
-    struct Parts: Sendable {
+    struct Parts: Equatable, Sendable {
         var hasLook = true
         var isCut = true
         var hasLines = true
@@ -19,7 +19,8 @@ nonisolated enum EditRender {
         static let all = Parts()
     }
 
-    static func apply(_ recipe: EditRecipe, to source: CIImage, parts: Parts = .all) -> CIImage {
+    /// `ink` keeps the lines for the next picture with the same recipe.
+    static func apply(_ recipe: EditRecipe, to source: CIImage, parts: Parts = .all, ink: EditInk = EditInk()) -> CIImage {
         var image = source
         if parts.hasLook {
             // First, so that nothing of it bleeds into its surroundings, and once more at the end.
@@ -29,7 +30,7 @@ nonisolated enum EditRender {
         }
         image = place(image, recipe.frame, isCut: parts.isCut)
         if parts.hasLook { image = recipe.look.vignetted(image) }
-        return marked(image, recipe, source.extent.size, parts)
+        return marked(image, recipe, source.extent.size, parts, ink)
     }
 
     // MARK: Geometry
@@ -74,21 +75,16 @@ nonisolated enum EditRender {
 
     // MARK: Lines and words
 
-    private static let largestLines = 4096.0
-
-    static func marked(_ image: CIImage, _ recipe: EditRecipe, _ size: CGSize, _ parts: Parts) -> CIImage {
-        guard parts.hasLines || parts.hasWords, !recipe.markup.isEmpty else { return image }
+    static func marked(_ image: CIImage, _ recipe: EditRecipe, _ size: CGSize, _ parts: Parts, _ ink: EditInk) -> CIImage {
         var markup = recipe.markup
+        if !parts.hasLines { markup.drawing = nil }
         if !parts.hasWords { markup.texts = [] }
+        guard !markup.isEmpty else { return image }
         let area = EditMarkup.area(recipe.frame, of: size)
         let cut = parts.isCut ? recipe.frame.cut(of: size) : EditFrame.whole
         let part = CGRect(x: cut.minX * area.width, y: cut.minY * area.height, width: cut.width * area.width, height: cut.height * area.height)
-        let target = image.extent.size
-        let scale = min(1, largestLines / max(target.width, target.height))
-        guard let lines = markup.image(of: part, pixels: CGSize(width: (target.width * scale).rounded(), height: (target.height * scale).rounded()), hasLines: parts.hasLines) else { return image }
-        let layer = CIImage(cgImage: lines)
-        return layer.transformed(by: CGAffineTransform(scaleX: target.width / layer.extent.width, y: target.height / layer.extent.height))
-            .composited(over: image).cropped(to: image.extent)
+        guard let layer = ink.layer(markup, of: part, pixels: CGSize(width: image.extent.width.rounded(), height: image.extent.height.rounded())) else { return image }
+        return layer.composited(over: image).cropped(to: image.extent)
     }
 }
 
@@ -139,9 +135,10 @@ nonisolated struct EditPicture: Sendable {
     /// no depth and no film of the original.
     @concurrent
     func write(_ recipe: EditRecipe, to url: URL, as type: UTType, extra: [String: any Sendable] = [:]) async throws {
-        let result = EditRender.apply(recipe, to: image).settingProperties(properties.merging(extra as [String: Any]) { $1 })
+        let ink = EditInk()
+        let result = EditRender.apply(recipe, to: image, ink: ink).settingProperties(properties.merging(extra as [String: Any]) { $1 })
         var options: [CIImageRepresentationOption: Any] = [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.92]
-        if let bright = brightResult(recipe) { options[.hdrImage] = bright }
+        if let bright = brightResult(recipe, ink) { options[.hdrImage] = bright }
         try? FileManager.default.removeItem(at: url)
         if type.conforms(to: .heic) || type.conforms(to: .heif) {
             try EditRender.context.writeHEIFRepresentation(of: result, to: url, format: .RGBA8, colorSpace: space, options: options)
@@ -158,14 +155,14 @@ nonisolated struct EditPicture: Sendable {
     private static let gainPixels = 1536.0
 
     /// Light and color only work up to white. How much brighter each spot was is measured before and put on top again.
-    private func brightResult(_ recipe: EditRecipe) -> CIImage? {
+    private func brightResult(_ recipe: EditRecipe, _ ink: EditInk) -> CIImage? {
         guard let bright, let gain = gain(EditCover.apply(recipe.covers, to: image, in: EditRender.context), EditCover.apply(recipe.covers, to: bright, in: EditRender.context), limit: bright.contentHeadroom) else { return nil }
         var parts = EditRender.Parts.all
         (parts.hasLines, parts.hasWords) = (false, false)
         let filter = CIFilter.multiplyCompositing()
         filter.inputImage = EditRender.place(gain, recipe.frame)
         filter.backgroundImage = EditRender.apply(recipe, to: image, parts: parts)
-        return filter.outputImage.map { EditRender.marked($0, recipe, size, .all) }
+        return filter.outputImage.map { EditRender.marked($0, recipe, size, .all, ink) }
     }
 
     private func gain(_ plain: CIImage, _ bright: CIImage, limit: Float) -> CIImage? {

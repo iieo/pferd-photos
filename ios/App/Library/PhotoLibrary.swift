@@ -27,8 +27,8 @@ nonisolated struct PhotoList: Sendable {
         self.backup = backup
         self.order = order
         self.stacks = stacks
-        if let match {
-            let all = dates.isEmpty ? [] : [TimelineSection(start: nil, range: 0..<dates.count, title: match.title)]
+        if match != nil {
+            let all = dates.isEmpty ? [] : [TimelineSection(start: nil, range: 0..<dates.count, title: String(localized: "Beste Treffer"))]
             (days, months) = (all, all)
             return
         }
@@ -115,20 +115,29 @@ nonisolated struct PhotoList: Sendable {
             return merge(source, assets, behind.isEmpty ? photos : photos.filter { !behind.photos.contains($0.fileID) }, hidden: hidden.union(behind.assets), stacks: behind.stacks)
         case .search(let query) where query.needsLookup:
             let photos = open(backupOnly)
-            let ranks = await SearchLookup.ranks(query, people: people, backup: photos, locked: locked)
+            let ranks = await SearchLookup.ranks(query, people: people, backup: photos, locked: query.leavesOutArchive ? locked.union(snapshot?.archivedHere ?? []) : locked)
             return ranked(source, PhotoSource.items(ids: Array(ranks.keys)).fetch(), photos.filter { ranks[PhotoItem.backup($0).id] != nil }, ranks)
         case .search(let query) where query.leavesOutArchive:
             let assets = source.fetch()
-            var hidden = locked.positions(in: assets)
-            if let snapshot, !snapshot.archived.isEmpty {
-                assets.enumerateObjects { asset, index, _ in if let file = snapshot.names.saved[asset.localIdentifier], snapshot.archived.contains(file) { hidden.insert(index) } }
-            }
-            return merge(source, assets, open(source.matching(backupOnly)), hidden: hidden)
+            return merge(source, assets, open(source.matching(backupOnly)), hidden: locked.union(snapshot?.archivedHere ?? []).positions(in: assets))
         default:
             let assets = source.fetch()
             let photos = alsoInBackup.isEmpty ? source.matching(backupOnly) : backupOnly.filter { alsoInBackup.contains(PhotoItem.backup($0).id) }
             return merge(source, assets, open(photos), hidden: locked.positions(in: assets))
         }
+    }
+
+    /// How many photos a list of each would have, without making one.
+    @concurrent
+    static func counts(_ kinds: [SearchQuery.Kind], snapshot: BackupSnapshot?, backupOnly: [BackupPhoto], locked: Set<String>) async -> [SearchQuery.Kind: Int] {
+        let hidden = locked.union(snapshot?.archivedHere ?? [])
+        let photos = backupOnly.filter { !hidden.contains(PhotoItem.backup($0).id) }
+        var counts: [SearchQuery.Kind: Int] = [:]
+        for kind in kinds where !Task.isCancelled {
+            let query = SearchQuery(kinds: [kind]), assets = query.fetch(), named = await NoteBook.shared.photos(endingIn: kind.endings)
+            counts[kind] = assets.count - hidden.positions(in: assets).count + photos.count { query.matches($0, named: named) }
+        }
+        return counts
     }
 
     /// The best first when some fit better than others, otherwise like everywhere the newest.
@@ -137,7 +146,7 @@ nonisolated struct PhotoList: Sendable {
         let found = (0..<list.count).map { ranks[list.item(at: $0).id] ?? 0 }
         guard let least = found.max(), least > 0 else { return list }
         let sorted = found.indices.sorted { (found[$0], $0) < (found[$1], $1) }
-        return PhotoList(source: source, assets: assets, backup: backup, order: sorted.map { list.order?[$0] ?? Int32($0) }, dates: sorted.map { _ in nil }, match: least < SearchLookup.partly ? .best : .partly)
+        return PhotoList(source: source, assets: assets, backup: backup, order: sorted.map { list.order?[$0] ?? Int32($0) }, dates: sorted.map { _ in nil }, match: SearchMatch(rank: least))
     }
 
     private static func merge(_ source: PhotoSource, _ assets: PHFetchResult<PHAsset>, _ backup: [BackupPhoto], hidden: Set<Int> = [], oldestFirst: Bool = false, stacks: [String: [String]] = [:]) -> PhotoList {
@@ -150,6 +159,11 @@ nonisolated struct PhotoList: Sendable {
         let (order, merged) = Merge.order(device: dates, hidden: hidden, backup: backup.map(\.date))
         return PhotoList(source: source, assets: assets, backup: backup, order: oldestFirst ? order.reversed() : order, dates: oldestFirst ? merged.reversed() : merged, stacks: stacks)
     }
+}
+
+private nonisolated extension BackupSnapshot {
+    /// Identifiers of this device.
+    var archivedHere: Set<String> { archived.isEmpty ? [] : Set(names.saved.lazy.filter { archived.contains($0.value) }.map(\.key)) }
 }
 
 private nonisolated extension Set<String> {
@@ -301,8 +315,7 @@ nonisolated enum PhotoSource: Hashable, Sendable {
             options.includeAllBurstAssets = true
             return PHAsset.fetchAssets(withLocalIdentifiers: ids, options: options)
         case .search(let query):
-            options.predicate = query.predicate
-            return PHAsset.fetchAssets(with: options)
+            return query.fetch()
         case .burst(let id):
             options.includeAllBurstAssets = true
             return PHAsset.fetchAssets(withBurstIdentifier: id, options: options)
@@ -318,7 +331,7 @@ nonisolated enum PhotoSource: Hashable, Sendable {
         case .favorites: photos.filter(\.isFavorite)
         case .items(let ids):
             Set(ids.filter { $0.hasPrefix(PhotoItem.backupPrefix) }).nilIfEmpty.map { wanted in photos.filter { wanted.contains(PhotoItem.backup($0).id) } } ?? []
-        case .search(let query): photos.filter(query.matches)
+        case .search(let query): photos.filter { query.matches($0) }
         case .album, .archive, .trash, .backupAlbum, .burst, .backupStack: []
         }
     }
@@ -455,6 +468,11 @@ final class PhotoLibrary {
         }
         await locks.ready()
         return await PhotoList.load(source, snapshot: snapshot, backupOnly: backupOnly, locked: locks.photos, people: await photos(for: source))
+    }
+
+    func counts(of kinds: [SearchQuery.Kind]) async -> [SearchQuery.Kind: Int] {
+        await LockedAlbums.shared.ready()
+        return await PhotoList.counts(kinds, snapshot: snapshot, backupOnly: backupOnly, locked: LockedAlbums.shared.photos)
     }
 
     /// Everybody a search asks for, with the photos they are on.

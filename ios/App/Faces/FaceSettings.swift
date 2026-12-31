@@ -27,13 +27,17 @@ struct FaceSettingsPage: View {
     }
 
     private var explanation: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Personen in deinen Fotos").font(.brand(19, .semibold, relativeTo: .title3)).accessibilityAddTraits(.isHeader)
-            Hint("Dein iPhone sucht Gesichter und legt ähnliche zusammen. Die Namen gibst du ihnen.")
-            Hint("Damit es Gesichter vergleichen kann, merkt es sich deren Merkmale. Das sind biometrische Daten. Erkannt wird nur auf diesem Gerät. Merkmale und Namen werden verschlüsselt gesichert, damit deine anderen Geräte sie auch haben. Der Server kann sie nicht lesen.")
-            Hint("Du kannst es jederzeit ausschalten und alles wieder löschen.")
+        RowGroup {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Personen in deinen Fotos").font(.brand(19, .semibold, relativeTo: .title3)).accessibilityAddTraits(.isHeader)
+                Hint("Dein iPhone sucht Gesichter und legt ähnliche zusammen. Die Namen gibst du ihnen.")
+                Hint("Damit es Gesichter vergleichen kann, merkt es sich deren Merkmale. Das sind biometrische Daten. Erkannt wird nur auf diesem Gerät. Merkmale und Namen werden verschlüsselt gesichert, damit deine anderen Geräte sie auch haben. Der Server kann sie nicht lesen.")
+                Hint("Du kannst es jederzeit ausschalten und alles wieder löschen.")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
         }
-        .padding(.horizontal, 16)
+        .padding(.top, 8)
     }
 
     private var missingBackup: some View {
@@ -60,28 +64,26 @@ struct FaceSettingsPage: View {
     }
 
     private var state: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            FaceProgressView().padding(.bottom, 8)
-            Toggle(isOn: Binding(get: { index.isOn }, set: { set($0) })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Gesichter erkennen").font(.brand(16, .medium))
-                    Text("Nur auf diesem Gerät. Ist es aus, bleiben Namen und Gruppen. Neue Fotos werden nicht durchgesehen.").font(.brand(14, relativeTo: .footnote)).foregroundStyle(Theme.muted)
-                }
+        VStack(alignment: .leading, spacing: 20) {
+            RowGroup(note: "Fotos, die andere mit dir teilen, werden nicht durchsucht. Gesperrte Fotos werden nicht durchsucht und nicht gezeigt. Merkmale, die schon vor dem Sperren gefunden wurden, bleiben verschlüsselt gespeichert.") {
+                ToggleRow(icon: "person.crop.square", title: "Gesichter erkennen", detail: "Nur auf diesem Gerät. Ist es aus, bleiben Namen und Gruppen. Neue Fotos werden nicht durchgesehen.", isOn: Binding(get: { index.isOn }, set: { set($0) }))
+                    .disabled(isBusy)
+                    .accessibilityIdentifier("faces-toggle")
+                if index.isOn { FaceProgressView().frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 14) }
             }
-            .toggleStyle(InkToggleStyle())
-            .disabled(isBusy)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .accessibilityIdentifier("faces-toggle")
-            Line()
-            Hint("Fotos, die andere mit dir teilen, werden nicht durchsucht. Gesperrte Fotos werden nicht durchsucht und nicht gezeigt. Merkmale, die schon vor dem Sperren gefunden wurden, bleiben verschlüsselt gespeichert.").padding(16)
-            TextButton(title: "Alle Gesichtsdaten löschen", role: .destructive, id: "faces-delete") { asksToDelete = true }
-                .disabled(isBusy)
-                .alert("Alle Gesichtsdaten löschen?", isPresented: $asksToDelete) {
-                    Button("Löschen", role: .destructive) { run { try await index.deleteEverything() } }
-                    Button("Abbrechen", role: .cancel) {}
-                } message: { Text("Alle Merkmale, Namen und Gruppen werden gelöscht, auch die von gesperrten Fotos. Deine anderen Geräte löschen sie, sobald sie sich wieder mit dem Server abgleichen. Die Suche nach Gesichtern ist dann überall aus. Deine Fotos bleiben. Das lässt sich nicht rückgängig machen.") }
+            RowGroup {
+                Button { asksToDelete = true } label: { RowLabel(icon: "trash", title: "Alle Gesichtsdaten löschen", leadsSomewhere: false).foregroundStyle(Theme.danger) }
+                    .buttonStyle(.plain)
+                    .disabled(isBusy)
+                    .accessibilityIdentifier("faces-delete")
+            }
+            .alert("Alle Gesichtsdaten löschen?", isPresented: $asksToDelete) {
+                Button("Löschen", role: .destructive) { run { try await index.deleteEverything() } }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { Text("Alle Merkmale, Namen und Gruppen werden gelöscht, auch die von gesperrten Fotos. Deine anderen Geräte löschen sie, sobald sie sich wieder mit dem Server abgleichen. Die Suche nach Gesichtern ist dann überall aus. Deine Fotos bleiben. Das lässt sich nicht rückgängig machen.") }
         }
+        .padding(.top, 8)
+        .padding(.bottom, 16)
         .holdsPanel(isBusy)
         .problemAlert($errorMessage)
     }
