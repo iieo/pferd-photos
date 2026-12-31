@@ -77,4 +77,6 @@ Then choose an iPhone simulator and press Run. For a real iPhone, select your ow
 
 ## Licence
 
-[AGPL-3.0](LICENSE). Pferd Photos is not affiliated with Ente. The photos in the screenshots are example pictures.
+[AGPL-3.0](LICENSE), the same licence as [easy-ente](https://github.com/mschmidm/easy-ente).
+
+The people map and the way people are named are modelled on easy-ente by mschmidm, with permission. Pferd Photos is not affiliated with Ente. The photos in the screenshots are example pictures.
