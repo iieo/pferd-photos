@@ -396,6 +396,27 @@ struct PeopleMapPictureTests {
         #expect(isSomebodySeen())
     }
 
+    /// Also the whole map can be pushed to every side, and always comes back to the middle.
+    @Test func wholeMapCanBePushed() throws {
+        let stage = PeopleMapStage { _, _ in nil }
+        stage.reducesMotion = true
+        stage.frame = CGRect(x: 0, y: 0, width: 400, height: 700)
+        stage.show(try PeopleLayout.arrange(PeopleMapSamples.circles([5, 4]), PeopleMapOptions()))
+        stage.layoutIfNeeded()
+        let (home, zoom) = (stage.contentOffset, stage.zoomScale)
+        #expect(stage.maximumZoomScale >= zoom * 4)
+        for way in [CGPoint(x: 90, y: 0), CGPoint(x: -90, y: 0), CGPoint(x: 0, y: 120), CGPoint(x: 0, y: -120)] {
+            var target = CGPoint(x: home.x + way.x, y: home.y + way.y)
+            let wanted = target
+            stage.scrollViewWillBeginDragging(stage)
+            stage.scrollViewWillEndDragging(stage, withVelocity: .zero, targetContentOffset: &target)
+            #expect(target == wanted)
+        }
+        stage.contentOffset.x += 90
+        stage.scrollViewDidEndZooming(stage, with: nil, atScale: zoom)
+        #expect(stage.contentOffset == home && stage.zoomScale == zoom)
+    }
+
     @Test func zoomingStaysFluid() throws {
         let layout = try PeopleLayout.arrange(PeopleMapSamples.circles(Array(repeating: 15, count: 20)), PeopleMapOptions())
         let stage = PeopleMapStage { _, _ in nil }

@@ -79,6 +79,48 @@ final class LayoutTests: XCTestCase {
         XCTAssert(pageTop(app, title).waitForNonExistence(timeout: 10))
     }
 
+    /// Pushes and zooms the map of people. Needs named people, see `scripts/seed-ios.py --name-people`.
+    @MainActor func testPeopleMap() throws {
+        launch()
+        app.buttons["tab-search"].tap()
+        let row = app.buttons.matching(identifier: "people-map").firstMatch
+        try XCTSkipUnless(row.waitForExistence(timeout: 10))
+        row.tap()
+        let map = app.images["people-map"].firstMatch
+        XCTAssert(map.waitForExistence(timeout: 30))
+        sleep(2)
+        func picture(_ name: String) -> Data {
+            let shot = map.screenshot(), kept = XCTAttachment(screenshot: shot)
+            (kept.name, kept.lifetime) = (name, .keepAlways)
+            add(kept)
+            return shot.pngRepresentation
+        }
+        func push(_ x: CGFloat, _ y: CGFloat) {
+            let start = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: x, dy: y)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+        }
+        var last = picture("karte-1-ganz")
+        for (name, x, y) in [("karte-2-links", -130.0, 0.0), ("karte-3-rechts", 220.0, 0.0), ("karte-4-oben", 0.0, -150.0)] {
+            push(x, y)
+            let new = picture(name)
+            XCTAssertNotEqual(new, last, name)
+            last = new
+        }
+        map.pinch(withScale: 3, velocity: 3)
+        sleep(1)
+        let close = picture("karte-5-nah")
+        XCTAssertNotEqual(close, last)
+        push(-120, 80)
+        XCTAssertNotEqual(picture("karte-6-nah-geschoben"), close)
+        for _ in 0..<2 { map.pinch(withScale: 0.2, velocity: -3); sleep(1) }
+        _ = picture("karte-7-wieder-ganz")
+        map.doubleTap()
+        sleep(1)
+        _ = picture("karte-8-doppelt-getippt")
+        XCTAssert(app.segmentedControls.firstMatch.exists, "Pushing the map left the page")
+    }
+
     /// Pulls from the left edge. Slowly and not far enough, the page comes back.
     @MainActor private func pull(to end: CGFloat, at height: CGFloat = 0.5) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: height))

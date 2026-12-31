@@ -54,6 +54,14 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
         let name: PeopleLabels.Name
     }
 
+    /// Zooming with one finger.
+    private struct Slide {
+        let point: CGPoint
+        let place: CGPoint
+        let zoom: CGFloat
+        var hasMoved = false
+    }
+
     /// The largest zoom for the whole map, so that a few people fill the screen without looking lost or blown up.
     private static let largestWhole = 2.2
     private static let lineSteps = 5
@@ -72,7 +80,9 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
     private var missing: [String] = []
     private var loading: [Task<Void, Never>] = []
     private var shownSize = CGSize.zero
+    /// Neither zoomed nor pushed, so it fits itself again when the room for it changes.
     private var isWholeMap = true
+    private var slide: Slide?
     /// Lines only follow slowly while everything else does.
     private var isGliding = false
     /// Small when there are many, a few people are shown much larger.
@@ -91,7 +101,8 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
         showsHorizontalScrollIndicator = false
         showsVerticalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
-        decelerationRate = .fast
+        alwaysBounceHorizontal = true
+        alwaysBounceVertical = true
         ruler.isUserInteractionEnabled = false
         stage.isUserInteractionEnabled = false
         addSubview(ruler)
@@ -103,8 +114,10 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
             stage.layer.addSublayer(line)
         }
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
-        let double = UITapGestureRecognizer(target: self, action: #selector(tappedTwice))
-        double.numberOfTapsRequired = 2
+        // Tapping twice zooms, and so does moving the finger while it stays down after the second tap.
+        let double = UILongPressGestureRecognizer(target: self, action: #selector(tappedTwice))
+        double.numberOfTapsRequired = 1
+        double.minimumPressDuration = 0
         tap.require(toFail: double)
         addGestureRecognizer(tap)
         addGestureRecognizer(double)
@@ -307,18 +320,24 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
         zoomScale = wholeZoom
         place()
         center()
-        contentOffset = CGPoint(x: -contentInset.left, y: -contentInset.top)
+        contentOffset = home
+        isWholeMap = true
+    }
+
+    /// Where the whole map stands in the middle.
+    private var home: CGPoint {
+        let size = CGSize(width: map.size.width * wholeZoom, height: map.size.height * wholeZoom)
+        return CGPoint(x: (size.width - bounds.width) / 2, y: min(-topInset, (size.height - bounds.height + safeAreaInsets.bottom) / 2))
     }
 
     private func limitZoom() {
         minimumZoomScale = wholeZoom
-        maximumZoomScale = max(3, wholeZoom * 2)
+        maximumZoomScale = max(6, wholeZoom * 4)
     }
 
+    /// Room on every side, so that the map can be pushed around at any zoom.
     private func center() {
-        let bottom = safeAreaInsets.bottom
-        let free = CGSize(width: max(0, bounds.width - contentSize.width), height: max(0, bounds.height - bottom - contentSize.height))
-        let wanted = UIEdgeInsets(top: max(free.height / 2, topInset), left: free.width / 2, bottom: free.height / 2 + bottom, right: free.width / 2)
+        let wanted = UIEdgeInsets(top: bounds.height / 2 + topInset, left: bounds.width / 2, bottom: bounds.height / 2 + safeAreaInsets.bottom, right: bounds.width / 2)
         if contentInset != wanted { contentInset = wanted }
     }
 
@@ -343,20 +362,23 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         place()
         center()
-        isWholeMap = zoomScale <= wholeZoom * 1.01
+        isWholeMap = false
     }
 
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { isWholeMap = false }
+
     /// Fingers may zoom into an empty spot. Then the nearest person comes into view.
-    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) { if !isDragging { settle() } }
+    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        if scale <= wholeZoom * 1.01 { goHome() } else if !isDragging { settle() }
+    }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        guard isDragging, !isZooming, !isZoomBouncing, !isWholeMap else { return }
+        guard isDragging, !isZooming, !isZoomBouncing else { return }
         let kept = shown.keepingSomebody(contentOffset, spots(zoomScale))
         if hypot(kept.x - contentOffset.x, kept.y - contentOffset.y) > 0.5 { contentOffset = kept }
     }
 
     func scrollViewWillEndDragging(_ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
-        guard !isWholeMap else { return }
         targetContentOffset.pointee = inRange(shown.keepingSomebody(targetContentOffset.pointee, spots(zoomScale)))
     }
 
@@ -401,6 +423,7 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
     /// `point` on the map ends up at `place` on the screen, as far as the edges allow it.
     private func zoom(to scale: CGFloat, around point: CGPoint, at place: CGPoint) {
         let scale = max(minimumZoomScale, min(maximumZoomScale, scale))
+        if scale <= wholeZoom * 1.01 { return goHome() }
         let offset = shown.keepingSomebody(CGPoint(x: point.x * scale - place.x, y: point.y * scale - place.y), spots(scale))
         glide(0.3) {
             self.zoomScale = scale
@@ -422,10 +445,33 @@ final class PeopleMapStage: UIScrollView, UIScrollViewDelegate {
         CATransaction.commit()
     }
 
-    @objc private func tappedTwice(_ tap: UITapGestureRecognizer) {
-        let point = tap.location(in: stage), place = tap.location(in: self)
-        let isClose = zoomScale > wholeZoom * 1.5
-        zoom(to: isClose ? wholeZoom : zoomScale * 2.5, around: CGPoint(x: point.x / zoomScale, y: point.y / zoomScale), at: CGPoint(x: place.x - bounds.minX, y: place.y - bounds.minY))
+    private func goHome() {
+        glide(0.3) { self.fit() }
+    }
+
+    @objc private func tappedTwice(_ press: UILongPressGestureRecognizer) {
+        let point = press.location(in: stage), spot = press.location(in: self)
+        let place = CGPoint(x: spot.x - bounds.minX, y: spot.y - bounds.minY)
+        switch press.state {
+        case .began:
+            slide = Slide(point: CGPoint(x: point.x / zoomScale, y: point.y / zoomScale), place: place, zoom: zoomScale)
+        case .changed:
+            guard var slide else { return }
+            let way = place.y - slide.place.y
+            guard slide.hasMoved || abs(way) > 8 else { return }
+            slide.hasMoved = true
+            self.slide = slide
+            let scale = max(minimumZoomScale, min(maximumZoomScale, slide.zoom * exp(way / 150)))
+            zoomScale = scale
+            contentOffset = inRange(shown.keepingSomebody(CGPoint(x: slide.point.x * scale - slide.place.x, y: slide.point.y * scale - slide.place.y), spots(scale)))
+        case .ended:
+            guard let slide else { return }
+            self.slide = nil
+            if slide.hasMoved {
+                if zoomScale <= wholeZoom * 1.01 { goHome() }
+            } else if zoomScale > wholeZoom * 2 { goHome() } else { zoom(to: zoomScale * 2.5, around: slide.point, at: slide.place) }
+        default: slide = nil
+        }
     }
 
     /// Without fingers there is no spot to zoom to, so it goes to whoever is closest to the middle.
