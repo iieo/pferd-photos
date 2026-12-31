@@ -23,23 +23,16 @@ struct PeopleMapView: View {
         var id: Self { self }
     }
 
-    private struct LayoutKey: Hashable {
-        let network: PeopleNetwork
-        let options: PeopleMapOptions
-        /// Larger names need more room.
-        let typeSize: DynamicTypeSize
-    }
-
     private struct LoadKey: Hashable {
         let revision: Int
         let attempt: Int
     }
 
     let source: PeopleMapSource
-    @AppStorage("peopleMapCloseness") private var closeness = PeopleMapOptions.Closeness.rarelyApart
-    @AppStorage("peopleMapFewestShared") private var fewestShared = PeopleMapOptions().fewestShared
-    @AppStorage("peopleMapHidesLonely") private var hidesLonely = true
-    @AppStorage("peopleMapArrangement") private var arrangement = 0
+    @AppStorage(PeopleMapOptions.SettingKey.closeness) private var closeness = PeopleMapOptions.Closeness.rarelyApart
+    @AppStorage(PeopleMapOptions.SettingKey.fewestShared) private var fewestShared = PeopleMapOptions().fewestShared
+    @AppStorage(PeopleMapOptions.SettingKey.hidesLonely) private var hidesLonely = true
+    @AppStorage(PeopleMapOptions.SettingKey.arrangement) private var arrangement = 0
     @State private var network: PeopleNetwork?
     @State private var problem: String?
     @State private var attempt = 0
@@ -77,8 +70,8 @@ struct PeopleMapView: View {
                 network = new
                 if let choice, !choice.people.allSatisfy({ new.person($0) != nil }) { self.choice = nil }
             }
-            .task(id: network.map { LayoutKey(network: $0, options: options, typeSize: typeSize) }) {
-                guard let network, let new = try? await PeopleLayout.make(network, options, PeopleLabels(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize)))) else { return }
+            .task(id: network.map { PeopleMapCache.Key(network: $0, options: options, typeSize: typeSize) }) {
+                guard let network, let new = try? await PeopleMapCache.shared.layout(PeopleMapCache.Key(network: network, options: options, typeSize: typeSize)), !Task.isCancelled else { return }
                 layout = new
                 if let kept { focus = Focus(id: kept, turn: (focus?.turn ?? 0) + 1) }
             }
@@ -108,7 +101,11 @@ struct PeopleMapView: View {
         } else if let problem {
             LoadFailed(text: problem) { attempt += 1 }
         } else {
-            ProgressView().accessibilityLabel("Karte wird vorbereitet")
+            VStack(spacing: 0) {
+                toolbar.hidden()
+                Line().hidden()
+                PeopleMapLoading()
+            }
         }
     }
 
@@ -126,7 +123,7 @@ struct PeopleMapView: View {
                     }
                     .ignoresSafeArea(edges: .bottom)
                 } else {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityLabel("Karte wird vorbereitet")
+                    PeopleMapLoading()
                 }
                 if let choice, isEnabled {
                     chosen(choice, network)

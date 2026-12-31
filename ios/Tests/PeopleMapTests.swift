@@ -356,6 +356,31 @@ struct PeopleMapPictureTests {
         _ = try await draw("10-leer", PeopleMapView(source: source(.empty)))
     }
 
+    /// Dark and light, a moment after the page has opened.
+    @Test func loadingShowsAnOutline() async throws {
+        let waiting = PeopleMapSource(revision: { 0 }, network: { try await Task.sleep(for: .seconds(60)); return .empty }, image: { _, _ in nil }, photos: { _ in [] }, personPage: { _ in AnyView(EmptyView()) })
+        let window = try await draw("15-laedt", PeopleMapView(source: waiting))
+        var pictures: Set<Data> = []
+        for moment in 1...4 {
+            try await Task.sleep(for: .milliseconds(450))
+            let picture = try #require(UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }.pngData())
+            pictures.insert(picture)
+            if let folder = ProcessInfo.processInfo.environment["PEOPLE_MAP_PICTURES"] { try picture.write(to: URL(filePath: folder).appending(path: "15-laedt-\(moment).png")) }
+        }
+        #expect(pictures.count > 1 || UIAccessibility.isReduceMotionEnabled, "The outline does not move")
+        _ = try await draw("16-laedt-dunkel", PeopleMapView(source: waiting), dark: true)
+    }
+
+    @Test func sameMapIsNotArrangedAgain() async throws {
+        let cache = PeopleMapCache(), network = PeopleMapSamples.circles([4, 3])
+        let key = PeopleMapCache.Key(network: network, options: PeopleMapOptions(), typeSize: .large)
+        let first = try await cache.layout(key)
+        #expect(try await cache.layout(key).version == first.version)
+        #expect(try await cache.layout(.init(network: network, options: PeopleMapOptions(arrangement: 1), typeSize: .large)).version != first.version)
+        cache.forget()
+        #expect(try await cache.layout(key).version != first.version)
+    }
+
     @Test func fingersFindFacesAndLines() throws {
         let layout = try PeopleLayout.arrange(PeopleMapSamples.circles([2], lonely: 1), PeopleMapOptions())
         let stage = PeopleMapStage { _, _ in nil }

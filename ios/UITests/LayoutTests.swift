@@ -85,9 +85,11 @@ final class LayoutTests: XCTestCase {
         app.buttons["tab-search"].tap()
         let row = app.buttons.matching(identifier: "people-map").firstMatch
         try XCTSkipUnless(row.waitForExistence(timeout: 10))
+        // It is prepared while the search is open.
+        sleep(4)
         row.tap()
         let map = app.images["people-map"].firstMatch
-        XCTAssert(map.waitForExistence(timeout: 30))
+        XCTAssert(map.waitForExistence(timeout: 3), "The map is not there right away")
         sleep(2)
         func picture(_ name: String) -> Data {
             let shot = map.screenshot(), kept = XCTAttachment(screenshot: shot)

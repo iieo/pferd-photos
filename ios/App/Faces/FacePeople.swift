@@ -105,6 +105,7 @@ final class FacePeople {
     /// Right away, without waiting for a look at everything. What has become visible again comes with the next `refresh`.
     func lockChanged() {
         FacePicture.forget()
+        PeopleMapCache.shared.forget()
         // A look that began with what was locked before must not bring anything back.
         turn += 1
         let before = files
@@ -124,6 +125,7 @@ final class FacePeople {
     func clear() {
         turn += 1
         FacePicture.forget()
+        PeopleMapCache.shared.forget()
         if isLoaded { isLoaded = false }
         (files, names, remote, later) = ([:], [:], [:], [])
         guard !(named.isEmpty && groups.isEmpty && hidden.isEmpty) else { return }

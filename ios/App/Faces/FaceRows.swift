@@ -22,6 +22,8 @@ struct FaceSearchSection: View {
         await FaceIndex.shared.check()
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         if FaceIndex.isReady {
             VStack(spacing: 0) {
@@ -90,6 +92,11 @@ struct FaceSearchSection: View {
             }
             Button { opened = .together } label: { RowLabel(icon: "point.3.connected.trianglepath.dotted", title: "Wer mit wem") }
                 .accessibilityIdentifier("people-map")
+                .task(id: PreparedFor(revision: people.revision, typeSize: typeSize)) {
+                    // The page itself comes first, and names often change several at a time.
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if !Task.isCancelled { await PeopleMapCache.shared.prepare(.faces, typeSize) }
+                }
         }
     }
 
@@ -264,4 +271,9 @@ struct FacePhotoRow: View {
         loaded = (item, entries)
         onLoaded()
     }
+}
+
+private struct PreparedFor: Hashable {
+    let revision: Int
+    let typeSize: DynamicTypeSize
 }
